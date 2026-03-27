@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Presupuesto</p>
+    <h2>{{ 'Editar presupuesto' if item else 'Nuevo presupuesto' }}</h2>
+    <p class="muted">{{ project.client.name if project and project.client else '-' }} / {{ project.name if project else 'Sin proyecto' }}</p>
+  </div>
+  <a class="back-link" href="{% if item %}/budgets/{{ item.id }}{% elif project %}/projects/{{ project.id }}{% else %}/budgets{% endif %}">Volver</a>
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <form method="post" class="form-shell">
+      <div class="context-banner">
+        <strong>{{ item.title if item else 'Presupuesto nuevo' }}</strong>
+        <span class="muted">Primero define identidad comercial. El estado y el contexto del proyecto sirven como referencia y pueden ajustarse despues si el presupuesto sigue madurando.</span>
+      </div>
+
+      <section class="form-section">
+        <div>
+          <h3>1. Identidad basica</h3>
+          <p class="form-hint">Lo minimo necesario para crear o actualizar rapido el presupuesto.</p>
+        </div>
+        <div class="field-grid two">
+          <label>Nombre del presupuesto
+            <input type="text" name="title" value="{{ item.title if item else '' }}" required maxlength="255" placeholder="Ej: Mantencion casco remolcador / etapa 1">
+            <span class="form-hint">Obligatorio.</span>
+          </label>
+          {% if item %}
+          <label>Estado comercial
+            <select name="status" required>
+              {% for value in statuses %}
+              <option value="{{ value }}" {% if item.status == value %}selected{% endif %}>{{ status_label(value) }}</option>
+              {% endfor %}
+            </select>
+            <span class="form-hint">Editable cuando la situacion comercial cambie.</span>
+          </label>
+          {% else %}
+          <label>Estado inicial
+            <input type="text" value="{{ status_label('draft') }}" disabled>
+            <span class="form-hint">Se crea en borrador.</span>
+          </label>
+          {% endif %}
+        </div>
+      </section>
+
+      <section class="form-section">
+        <div>
+          <h3>2. Contexto principal</h3>
+          <p class="form-hint">Referencia rapida del proyecto al que quedara vinculado este presupuesto.</p>
+        </div>
+        <div class="info-grid">
+          <div class="info-pair"><span class="detail-label">Cliente</span><strong class="detail-value">{{ project.client.name if project and project.client else '-' }}</strong></div>
+          <div class="info-pair"><span class="detail-label">Proyecto</span><strong class="detail-value">{{ project.name if project else '-' }}</strong></div>
+          <div class="info-pair"><span class="detail-label">Siguiente paso</span><strong class="detail-value">{% if item %}Revisar capitulos y lectura economica{% else %}Guardar y crear capitulos{% endif %}</strong></div>
+        </div>
+      </section>
+
+      <div class="form-actions">
+        <a class="button secondary" href="{% if item %}/budgets/{{ item.id }}{% elif project %}/projects/{{ project.id }}{% else %}/budgets{% endif %}">Cancelar</a>
+        <button type="submit">{{ 'Guardar cambios' if item else 'Crear presupuesto' }}</button>
+      </div>
+    </form>
+  </article>
+
+  <article class="card">
+    <h3>Guia rapida</h3>
+    <ul class="helper-list">
+      <li>Para crear rapido, solo necesitas el nombre comercial del presupuesto.</li>
+      <li>El estado debe cambiar solo cuando realmente cambie la situacion comercial.</li>
+      <li>Despues de guardar, el siguiente paso natural es ordenar el presupuesto en capitulos.</li>
+      <li>Si el presupuesto evoluciona mucho, los snapshots ayudaran a comparar versiones.</li>
+    </ul>
+  </article>
+</section>
+{% endblock %}

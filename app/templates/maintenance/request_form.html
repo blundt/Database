@@ -1,0 +1,84 @@
+﻿{% extends 'base.html' %}
+{% block content %}
+<section class="card narrow">
+  <form method="post" class="form-shell">
+    <div class="context-banner">
+      <strong>{{ item.title if item and item.id else 'Nueva solicitud correctiva' }}</strong>
+      <span class="muted">Completa el contexto minimo para priorizar, asignar y seguir la solicitud sin salir del modulo.</span>
+    </div>
+
+    <section class="form-section">
+      <div>
+        <h3>Contexto basico</h3>
+      </div>
+      <div class="field-grid two">
+        <label>Equipo
+          <select name="equipment_id" required>
+            <option value="">Seleccionar equipo</option>
+            {% for row in equipment_options %}
+            {% set current_equipment_id = item.equipment_id if item and item.equipment_id is not none else selected_equipment_id %}
+            <option value="{{ row.id }}" {% if current_equipment_id == row.id %}selected{% endif %}>{{ row.name }}{% if row.code %} / {{ row.code }}{% endif %}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Atencion
+          <select name="service_mode" required>
+            {% for row in service_modes %}
+            <option value="{{ row }}" {% if (item.service_mode if item else 'internal') == row %}selected{% endif %}>{{ status_label(row) }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      <div class="field-grid three">
+        <label>Prioridad
+          <select name="priority">
+            {% for row in priorities %}
+            <option value="{{ row }}" {% if (item.priority if item and item.priority else 'medium') == row %}selected{% endif %}>{{ status_label(row) }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Asignado a
+          <select name="assigned_to_user_id">
+            <option value="">Sin asignar</option>
+            {% for row in user_options %}
+            <option value="{{ row.id }}" {% if item and item.assigned_to_user_id == row.id %}selected{% endif %}>{{ row.username }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Fecha objetivo
+          <input type="date" name="target_date" value="{{ item.target_date.isoformat() if item and item.target_date else '' }}">
+        </label>
+      </div>
+      <label>Titulo
+        <input type="text" name="title" value="{{ item.title if item else '' }}" required maxlength="255" placeholder="Ej: No enciende despues de la jornada">
+      </label>
+      <label>Descripcion del problema
+        <textarea name="problem_description" required placeholder="Describe la falla, sintomas o contexto observado">{{ item.problem_description if item else '' }}</textarea>
+      </label>
+      <label>Proveedor externo
+        <input type="text" name="external_vendor_name" value="{{ item.external_vendor_name if item else '' }}" maxlength="255" placeholder="Opcional. Usalo si la atencion sera externa.">
+        <span class="form-hint">Solo se guarda cuando la modalidad es externa.</span>
+      </label>
+    </section>
+
+    {% if item and item.id %}
+    <section class="form-section">
+      <div>
+        <h3>Estado actual</h3>
+      </div>
+      <div class="info-grid">
+        <div class="info-pair"><span class="detail-label">Estado</span><strong class="detail-value">{{ status_label(item.status) }}</strong></div>
+        <div class="info-pair"><span class="detail-label">Creada por</span><strong class="detail-value">{{ item.created_by_user.username if item.created_by_user else '-' }}</strong></div>
+        <div class="info-pair"><span class="detail-label">Cierre</span><strong class="detail-value">{{ item.closed_at.strftime('%Y-%m-%d %H:%M') if item.closed_at else '-' }}</strong></div>
+        <div class="info-pair"><span class="detail-label">Resolucion</span><strong class="detail-value">{{ item.resolution_summary or '-' }}</strong></div>
+      </div>
+    </section>
+    {% endif %}
+
+    <div class="form-actions">
+      <a class="button secondary" href="{% if item and item.id %}/maintenance/requests/{{ item.id }}{% else %}/maintenance/requests{% endif %}">Cancelar</a>
+      <button type="submit">{% if item and item.id %}Guardar cambios{% else %}Crear solicitud{% endif %}</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

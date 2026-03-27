@@ -1,0 +1,147 @@
+﻿{% extends 'base.html' %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Baseline Multiagente v1</p>
+    <h2>Dashboard operativo</h2>
+    <p class="muted page-subtitle">Panel de control para revisar salud del sistema, carga pendiente y accesos directos a los flujos que hoy mueven la operacion.</p>
+  </div>
+  <div class="actions">
+    <a class="button" href="/budgets">Ver presupuestos</a>
+    <a class="button secondary" href="/production/tasks">Ver produccion</a>
+    <a class="button secondary" href="/attendance/kiosk">Marcar asistencia</a>
+  </div>
+</section>
+
+<section class="stats-grid">
+  <article class="stat-card"><span>Clientes activos</span><strong>{{ summary.active_clients }}</strong></article>
+  <article class="stat-card"><span>Proyectos activos</span><strong>{{ summary.active_projects }}</strong></article>
+  <article class="stat-card"><span>Presupuestos abiertos</span><strong>{{ summary.open_budgets }}</strong></article>
+  <article class="stat-card"><span>Compras pendientes</span><strong>{{ summary.pending_purchase_requests }}</strong></article>
+  <article class="stat-card"><span>HH por aprobar</span><strong>{{ summary.pending_hh_approvals }}</strong></article>
+  <article class="stat-card"><span>Finanzas impagas</span><strong>{{ summary.unpaid_finance_transactions }}</strong></article>
+  <article class="stat-card"><span>Anomalias asistencia</span><strong>{{ summary.open_attendance_anomalies }}</strong></article>
+  <article class="stat-card {% if summary.daily_smoke.has_failure %}status-error{% elif summary.daily_smoke.is_ok %}status-ok{% endif %}">
+    <span>Smoke diario</span>
+    <strong>{{ summary.daily_smoke.label }}</strong>
+    <small class="muted">{{ summary.daily_smoke.checked_at_display }}</small>
+  </article>
+</section>
+
+<section class="cta-grid">
+  <article class="action-tile">
+    <span>Comercial</span>
+    <strong>Presupuestos y seguimiento</strong>
+    <p class="muted">{{ summary.open_budgets }} presupuestos abiertos esperando afinacion, envio o cierre.</p>
+    <a class="button small" href="/budgets">Abrir presupuestos</a>
+  </article>
+  <article class="action-tile">
+    <span>Ejecucion</span>
+    <strong>Produccion y HH</strong>
+    <p class="muted">{{ summary.pending_hh_approvals }} registros de HH requieren revision antes de cerrar semana.</p>
+    <a class="button small" href="/production/time-entries">Revisar HH pendientes</a>
+  </article>
+  <article class="action-tile">
+    <span>Abastecimiento</span>
+    <strong>Compras y pagos</strong>
+    <p class="muted">{{ summary.pending_purchase_requests }} solicitudes siguen en cola y {{ summary.unpaid_finance_transactions }} movimientos siguen impagos.</p>
+    <a class="button small" href="/purchases">Abrir compras y pagos</a>
+  </article>
+</section>
+
+<section class="card smoke-card {% if summary.daily_smoke.has_failure %}status-error{% elif summary.daily_smoke.is_ok %}status-ok{% endif %}">
+  <div class="card-head">
+    <div>
+      <h3>Estado del smoke diario</h3>
+      <p class="muted">Seguimiento del monitoreo operativo automatizado.</p>
+    </div>
+    <span class="status-pill {% if summary.daily_smoke.has_failure %}error{% elif summary.daily_smoke.is_ok %}ok{% else %}unknown{% endif %}">{{ summary.daily_smoke.label }}</span>
+  </div>
+  <p class="smoke-message">{{ summary.daily_smoke.message }}</p>
+  <div class="detail-list">
+    <article class="detail-item">
+      <span class="detail-label">Ultima ejecucion</span>
+      <strong class="detail-value">{{ summary.daily_smoke.checked_at_display }}</strong>
+    </article>
+    <article class="detail-item">
+      <span class="detail-label">Usuario tecnico</span>
+      <strong class="detail-value">{{ summary.daily_smoke.smoke_username or '-' }}</strong>
+    </article>
+    <article class="detail-item">
+      <span class="detail-label">Fuente credencial</span>
+      <strong class="detail-value">{{ summary.daily_smoke.credential_source or '-' }}</strong>
+    </article>
+    <article class="detail-item">
+      <span class="detail-label">Webhook</span>
+      <strong class="detail-value">
+        {% if summary.daily_smoke.webhook_enabled %}
+          {% if summary.daily_smoke.webhook_delivered %}
+            Entregado{% if summary.daily_smoke.webhook_event %} ({{ summary.daily_smoke.webhook_event }}){% endif %}
+          {% else %}
+            Configurado sin entrega confirmada
+          {% endif %}
+        {% else %}
+          Sin configurar
+        {% endif %}
+      </strong>
+    </article>
+    <article class="detail-item">
+      <span class="detail-label">Base URL</span>
+      <strong class="detail-value">{{ summary.daily_smoke.base_url or '-' }}</strong>
+    </article>
+    <article class="detail-item">
+      <span class="detail-label">Log</span>
+      <strong class="detail-value"><code>{{ summary.daily_smoke.log_path or '-' }}</code></strong>
+    </article>
+    <article class="detail-item">
+      <span class="detail-label">Alerta</span>
+      <strong class="detail-value"><code>{{ summary.daily_smoke.alert_path or '-' }}</code></strong>
+    </article>
+  </div>
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h3>Finanzas recientes</h3>
+        <p class="muted">Ultimos movimientos registrados en el libro operativo.</p>
+      </div>
+      <a class="link-button small" href="/finance">Ver finanzas</a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Fecha</th><th>Tipo</th><th>Monto</th><th>Estado</th></tr></thead>
+        <tbody>
+          {% for row in summary.recent_finance_transactions %}
+          <tr><td>{{ row.date }}</td><td>{{ row.type }}</td><td>{{ row.amount }} {{ row.currency }}</td><td>{{ row.status }}</td></tr>
+          {% else %}
+          <tr><td colspan="4">Sin movimientos.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </article>
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h3>Auditoria reciente</h3>
+        <p class="muted">Ultimas acciones relevantes en el sistema.</p>
+      </div>
+      <a class="link-button small" href="/admin/audit">Ver auditoria</a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Fecha</th><th>Usuario</th><th>Accion</th><th>Entidad</th></tr></thead>
+        <tbody>
+          {% for row in summary.recent_audit_logs %}
+          <tr><td>{{ row.created_at.strftime('%Y-%m-%d %H:%M') }}</td><td>{{ row.user.username if row.user else '-' }}</td><td>{{ row.action }}</td><td>{{ row.entity }}</td></tr>
+          {% else %}
+          <tr><td colspan="4">Sin registros.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </article>
+</section>
+{% endblock %}

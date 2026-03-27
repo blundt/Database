@@ -1,0 +1,106 @@
+﻿{% extends 'base.html' %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Mantenimiento</p>
+    <h2>Solicitudes correctivas</h2>
+    <p class="muted page-subtitle">Cola operativa para priorizar, asignar y seguir solicitudes abiertas sin mezclar otros dominios.</p>
+  </div>
+  <div class="actions">
+    <a class="button secondary" href="/maintenance/equipment">Ver equipos</a>
+    <a class="button" href="/maintenance/requests/new">Nueva solicitud</a>
+  </div>
+</section>
+
+<section class="stats-grid">
+  <article class="stat-card"><span>Total visible</span><strong>{{ summary.total }}</strong></article>
+  <article class="stat-card"><span>Abiertas</span><strong>{{ summary.open_count }}</strong></article>
+  <article class="stat-card"><span>En curso</span><strong>{{ summary.in_progress_count }}</strong></article>
+  <article class="stat-card"><span>Atrasadas</span><strong>{{ summary.overdue_count }}</strong></article>
+  <article class="stat-card"><span>Externas</span><strong>{{ summary.external_count }}</strong></article>
+  <article class="stat-card"><span>Resueltas</span><strong>{{ summary.resolved_count }}</strong></article>
+</section>
+
+<section class="card">
+  <form method="get" class="form-shell">
+    <section class="form-section">
+      <div>
+        <h3>Filtros operativos</h3>
+        <p class="form-hint">Combina estado, modalidad, prioridad y equipo para revisar la cola real de trabajo.</p>
+      </div>
+      <div class="field-grid four">
+        <label>Estado
+          <select name="status">
+            <option value="">Todos</option>
+            {% for row in request_statuses %}
+            <option value="{{ row }}" {% if selected_status == row %}selected{% endif %}>{{ status_label(row) }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Atencion
+          <select name="service_mode">
+            <option value="">Todas</option>
+            {% for row in service_modes %}
+            <option value="{{ row }}" {% if selected_service_mode == row %}selected{% endif %}>{{ status_label(row) }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Prioridad
+          <select name="priority">
+            <option value="">Todas</option>
+            {% for row in priorities %}
+            <option value="{{ row }}" {% if selected_priority == row %}selected{% endif %}>{{ status_label(row) }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Equipo
+          <select name="equipment_id">
+            <option value="">Todos</option>
+            {% for row in items %}
+            <option value="{{ row.id }}" {% if selected_equipment_id == row.id %}selected{% endif %}>{{ row.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      <div class="form-actions">
+        <button type="submit">Aplicar filtros</button>
+        <a class="button secondary" href="/maintenance/requests">Limpiar</a>
+      </div>
+    </section>
+  </form>
+</section>
+
+<section class="card">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Solicitud</th><th>Equipo</th><th>Estado</th><th>Atencion</th><th>Prioridad</th><th>Asignado</th><th>Fecha objetivo</th><th>Proveedor</th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td>
+            <a href="/maintenance/requests/{{ row.request.id }}">{{ row.request.title }}</a>
+            <div class="muted">#{{ row.request.id }}</div>
+          </td>
+          <td><a href="/maintenance/equipment/{{ row.request.equipment.id }}">{{ row.request.equipment.name }}</a></td>
+          <td><span class="status-badge status-{{ row.request.status }}">{{ status_label(row.request.status) }}</span></td>
+          <td>{{ status_label(row.request.service_mode) }}</td>
+          <td>{{ status_label(row.request.priority) }}</td>
+          <td>{{ row.request.assigned_to_user.username if row.request.assigned_to_user else 'Sin asignar' }}</td>
+          <td>
+            {% if row.request.target_date %}
+            {{ row.request.target_date }}
+            <div class="muted">{{ row.due_state.label }}</div>
+            {% else %}
+            -
+            {% endif %}
+          </td>
+          <td>{% if row.request.service_mode == 'external' %}{{ row.request.external_vendor_name or 'Sin proveedor' }}{% else %}-{% endif %}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8">No hay solicitudes para el filtro seleccionado.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

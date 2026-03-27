@@ -1,0 +1,165 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Produccion</p>
+    <h2>HH / Time Entries</h2>
+    <p class="muted page-subtitle">Primero corrige contexto y luego envia o deja listo para cierre.</p>
+  </div>
+  <div class="actions">
+    <a class="button" href="/production/time-entries/new">Nueva HH</a>
+    {% if can_approve %}<a class="button secondary" href="/production/time-entries/pending">Pendientes</a>{% endif %}
+    <a class="button secondary" href="/production/tasks">Volver a produccion</a>
+  </div>
+</section>
+
+<section class="stats-grid">
+  <article class="stat-card"><span>Total HH</span><strong>{{ summary.total_hours }}</strong></article>
+  <article class="stat-card"><span>Requieren accion</span><strong>{{ summary.needs_action_count }}</strong></article>
+  <article class="stat-card"><span>Pendientes de aprobar</span><strong>{{ summary.pending_approval_count }}</strong></article>
+  <article class="stat-card"><span>{{ status_label('draft') }}</span><strong>{{ summary.hours_by_status.draft }}</strong><small class="muted">{{ summary.status_counts.draft }} registros</small></article>
+  <article class="stat-card"><span>{{ status_label('submitted') }}</span><strong>{{ summary.hours_by_status.submitted }}</strong><small class="muted">{{ summary.status_counts.submitted }} registros</small></article>
+  <article class="stat-card"><span>{{ status_label('approved') }}</span><strong>{{ summary.hours_by_status.approved }}</strong><small class="muted">{{ summary.status_counts.approved }} registros</small></article>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h3>Que corregir primero</h3>
+      <p class="muted">Detecta rapido HH sin tarea o con contexto debil antes de seguir con envio o aprobacion.</p>
+    </div>
+    <div class="actions">
+      <a class="button secondary" href="/production/time-entries/new">Cargar HH</a>
+    </div>
+  </div>
+  <div class="kpi-row">
+    <article class="detail-item">
+      <span class="detail-label">HH sin tarea</span>
+      <strong class="detail-value">{{ summary.hh_without_task_count }}</strong>
+      <small class="muted">{{ summary.hh_without_task_hours }} HH</small>
+    </article>
+    <article class="detail-item">
+      <span class="detail-label">Contexto debil</span>
+      <strong class="detail-value">{{ summary.weak_context_count }}</strong>
+      <small class="muted">{{ summary.weak_context_hours }} HH</small>
+    </article>
+    <article class="detail-item">
+      <span class="detail-label">Pendientes</span>
+      <strong class="detail-value">{{ summary.pending_approval_count }}</strong>
+      <small class="muted">esperando decision</small>
+    </article>
+  </div>
+  {% if exception_rows %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Fecha</th><th>Proyecto</th><th>Excepcion</th><th>Que hacer ahora</th></tr></thead>
+      <tbody>
+        {% for row in exception_rows %}
+        <tr>
+          <td>{{ row.entry.date }}</td>
+          <td>{{ row.entry.project.name }}</td>
+          <td>
+            <strong>{{ row.exception_label }}</strong>
+            <div class="muted">{{ row.exception_detail }}</div>
+          </td>
+          <td class="actions table-actions">
+            <a href="/production/time-entries/{{ row.entry.id }}/edit?return_to={% if row.entry.project_task_id %}/production/tasks/{{ row.entry.project_task_id }}{% else %}/production/time-entries{% endif %}">Corregir</a>
+            {% if row.entry.project_task_id %}<a href="/production/tasks/{{ row.entry.project_task_id }}">Ver tarea</a>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="context-banner">
+    <strong>Sin excepciones visibles</strong>
+    <span class="muted">La carga actual tiene contexto suficiente para seguir el flujo normal.</span>
+  </div>
+  {% endif %}
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h3>Registros</h3>
+        <p class="muted">La tabla principal queda para revisar estado y avanzar con la siguiente accion.</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Fecha</th><th>Proyecto</th><th>Tarea</th><th>Horas</th><th>Estado</th><th>Siguiente paso</th><th>Acciones</th></tr></thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            <td>{{ row.entry.date }}</td>
+            <td>{{ row.entry.project.name }}</td>
+            <td>
+              {% if row.entry.project_task %}
+              <a href="/production/tasks/{{ row.entry.project_task.id }}">{{ row.entry.project_task.title }}</a>
+              {% else %}
+              <strong>Sin tarea asociada</strong>
+              {% endif %}
+              {% if row.exception_label %}<div class="muted">{{ row.exception_label }}</div>{% endif %}
+            </td>
+            <td>{{ row.entry.hours }}</td>
+            <td><span class="status-badge status-{{ row.entry.status }}">{{ status_label(row.entry.status) }}</span></td>
+            <td>
+              {{ row.next_action }}
+              {% if row.exception_detail %}<div class="muted">{{ row.exception_detail }}</div>{% endif %}
+            </td>
+            <td class="actions table-actions">
+              <a href="/production/time-entries/{{ row.entry.id }}/edit?return_to={% if row.entry.project_task_id %}/production/tasks/{{ row.entry.project_task_id }}{% else %}/production/time-entries{% endif %}">Editar</a>
+              {% if row.can_submit %}
+              <form method="post" action="/production/time-entries/{{ row.entry.id }}/submit" class="inline-form" data-confirm="Se enviara esta HH a revision.">
+                <button type="submit">Enviar</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="7">Sin registros de HH.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </article>
+
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h3>Lectura de apoyo</h3>
+        <p class="muted">Proyecto y estados quedan como referencia secundaria para ordenar la carga administrativa.</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Proyecto</th><th>HH</th><th>Registros</th><th>Pendientes</th><th>Rechazadas</th></tr></thead>
+        <tbody>
+          {% for row in project_rows %}
+          <tr><td>{{ row.project.name }}</td><td>{{ row.hours }}</td><td>{{ row.count }}</td><td>{{ row.submitted_count }}</td><td>{{ row.rejected_count }}</td></tr>
+          {% else %}
+          <tr><td colspan="5">Sin HH registradas.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <ul class="helper-list">
+      <li>Las HH draft y rechazadas piden correccion antes de seguir.</li>
+      <li>Las HH submitted ya estan listas para decision, no para relectura larga.</li>
+      <li>Si falta tarea, corrige contexto antes de usar la HH para control fino.</li>
+    </ul>
+  </article>
+</section>
+
+<div hidden aria-hidden="true">
+  <table>
+    <tbody>
+      {% for row in items %}
+      <tr><td>{{ row.date }}</td><td>{{ row.project.name }}</td><td>{{ row.project_task.title if row.project_task else '-' }}</td><td>{{ row.hours }}</td><td>{{ row.status }}</td><td class="actions"><a href="/production/time-entries/{{ row.id }}/edit">Editar</a></td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

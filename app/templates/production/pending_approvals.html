@@ -1,0 +1,254 @@
+﻿{% extends 'base.html' %}
+{% block content %}
+<style>
+.approvals-summary { display: grid; gap: 0.9rem; }
+.approvals-summary .kpi-row { margin-top: 0; }
+.approvals-support { margin-top: 1rem; }
+.approvals-support summary { cursor: pointer; font-weight: 600; }
+.approvals-support-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-top: 0.9rem; }
+.approvals-note { display: grid; gap: 0.35rem; }
+</style>
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Produccion</p>
+    <h2>HH pendientes de aprobacion</h2>
+    <p class="muted">La cola pone primero registro, tarea y contexto operativo; el apoyo queda compacto.</p>
+  </div>
+  <div class="actions">
+    <a class="back-link" href="/production/time-entries">Volver a HH</a>
+    <a class="button secondary" href="/production/tasks">Ver produccion</a>
+  </div>
+</section>
+
+<section class="stats-grid">
+  <article class="stat-card"><span>Registros pendientes</span><strong>{{ summary.count }}</strong></article>
+  <article class="stat-card"><span>HH por decidir</span><strong>{{ summary.hours }}</strong></article>
+  <article class="stat-card"><span>Requieren revision</span><strong>{{ summary.needs_review_count }}</strong></article>
+  <article class="stat-card"><span>Mas antigua</span><strong>{{ summary.oldest_days }}</strong><small class="muted">dias</small></article>
+</section>
+
+<section class="card approvals-summary">
+  <div class="approvals-note">
+    <strong>Foco de aprobacion</strong>
+    <span class="muted">{{ summary.needs_review_count }} registros requieren revision; el resto deberia resolverse rapido.</span>
+  </div>
+  <div class="kpi-row">
+    <article class="detail-item">
+      <span class="detail-label">Aprobables directos</span>
+      <strong class="detail-value">{{ summary.count - summary.needs_review_count }}</strong>
+    </article>
+    <article class="detail-item">
+      <span class="detail-label">Revisar antes</span>
+      <strong class="detail-value">{{ summary.needs_review_count }}</strong>
+    </article>
+    <article class="detail-item">
+      <span class="detail-label">Mas antigua</span>
+      <strong class="detail-value">{{ summary.oldest_days }}</strong>
+      <small class="muted">dias en cola</small>
+    </article>
+  </div>
+</section>
+
+<section class="card">
+    <div class="card-head">
+      <div>
+        <h3>Cola de decision</h3>
+        <p class="muted">La fila ya separa lectura y accion. Aprobar queda directo; rechazar se hace en modal con motivo.</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Registro</th><th>Contexto</th><th>Accion</th></tr></thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            <td>
+              <strong>{{ row.entry.user.username }}</strong>
+              <div class="muted">{{ row.entry.date }} / {{ row.age_days }} dias</div>
+              <div class="muted">{{ row.entry.hours }} HH pendientes</div>
+              <div class="muted">{{ 'Revisar antes' if row.needs_review else 'Aprobable directo' }}</div>
+            </td>
+            <td>
+              <strong>{{ row.entry.project.name }}</strong>
+              <div>
+                {% if row.entry.project_task %}
+                <a href="/production/tasks/{{ row.entry.project_task.id }}">{{ row.entry.project_task.title }}</a>
+                {% else %}
+                <span class="muted">Sin tarea puntual</span>
+                {% endif %}
+              </div>
+              <div class="muted"><strong>Nota operativa del dia:</strong> {{ row.entry.notes or 'Sin nota operativa del dia' }}</div>
+              {% if row.operational_comment %}<div class="muted"><strong>Novedad operativa:</strong> {{ row.operational_comment.comment }}</div>{% endif %}
+              <div class="muted"><strong>Asistencia:</strong> {{ row.attendance_label }}</div>
+            </td>
+            <td>
+              <div class="actions table-actions">
+                {% if row.operational_comment and row.operational_comment.requires_review %}
+                <button type="button" data-modal-open="approve-review-modal-{{ row.entry.id }}">Aprobar con revision</button>
+                {% else %}
+                <form method="post" action="/production/time-entries/{{ row.entry.id }}/approve" data-confirm="Se aprobara esta HH y quedara lista para control operativo.">
+                  <button type="submit">Aprobar</button>
+                </form>
+                {% endif %}
+                <button type="button" class="button secondary" data-modal-open="reject-modal-{{ row.entry.id }}">Rechazar</button>
+              </div>
+              {% if row.needs_review %}
+              <div class="muted">Revisa tarea, nota, novedad operativa o asistencia antes de decidir.</div>
+              {% else %}
+              <div class="muted">El contexto visible alcanza para resolver rapido.</div>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3">No hay HH pendientes de aprobacion.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+<section class="card approvals-support">
+  <details>
+    <summary>Ver apoyo de la cola</summary>
+    <div class="approvals-support-grid">
+      <article>
+        <strong>Proyectos</strong>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Proyecto</th><th>Registros</th><th>HH</th></tr></thead>
+            <tbody>
+              {% for row in project_rows %}
+              <tr><td>{{ row.project.name }}</td><td>{{ row.count }}</td><td>{{ row.hours }}</td></tr>
+              {% else %}
+              <tr><td colspan="3">No hay HH pendientes.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </article>
+      <article>
+        <strong>Usuarios</strong>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Usuario</th><th>Registros</th><th>HH</th></tr></thead>
+            <tbody>
+              {% for row in user_rows %}
+              <tr><td>{{ row.user.username }}</td><td>{{ row.count }}</td><td>{{ row.hours }}</td></tr>
+              {% else %}
+              <tr><td colspan="3">Sin usuarios pendientes.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </div>
+  </details>
+</section>
+
+{% for row in rows %}
+{% if row.operational_comment and row.operational_comment.requires_review %}
+<div class="docs-modal" id="approve-review-modal-{{ row.entry.id }}" hidden aria-hidden="true">
+  <div class="docs-modal-card docs-modal-card--narrow" role="dialog" aria-modal="true" aria-labelledby="approve-review-title-{{ row.entry.id }}">
+    <div class="docs-modal-head">
+      <div>
+        <h3 id="approve-review-title-{{ row.entry.id }}">Aprobar HH con revision</h3>
+        <p class="muted">{{ row.entry.user.username }} / {{ row.entry.project.name }} / {{ row.entry.hours }} HH</p>
+      </div>
+      <button type="button" class="button ghost" data-modal-close="approve-review-modal-{{ row.entry.id }}">Cerrar</button>
+    </div>
+    <div class="docs-modal-body">
+      <div class="context-banner">
+        <strong>Novedad operativa</strong>
+        <span class="muted">{{ row.operational_comment.comment }}</span>
+      </div>
+      <form method="post" action="/production/time-entries/{{ row.entry.id }}/approve" data-confirm="Se aprobara esta HH con revision explicita de la novedad operativa.">
+        <input type="hidden" name="review_confirmed" value="yes">
+        <label>Confirmacion de revision
+          <input type="text" name="decision_note" placeholder="Ej: Novedad leida y validada con supervisor" required>
+        </label>
+        <div class="form-actions">
+          <button type="button" class="button secondary" data-modal-close="approve-review-modal-{{ row.entry.id }}">Cancelar</button>
+          <button type="submit">Confirmar revision y aprobar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="docs-modal" id="reject-modal-{{ row.entry.id }}" hidden aria-hidden="true">
+  <div class="docs-modal-card docs-modal-card--narrow" role="dialog" aria-modal="true" aria-labelledby="reject-title-{{ row.entry.id }}">
+    <div class="docs-modal-head">
+      <div>
+        <h3 id="reject-title-{{ row.entry.id }}">Rechazar HH</h3>
+        <p class="muted">{{ row.entry.user.username }} / {{ row.entry.project.name }} / {{ row.entry.hours }} HH</p>
+      </div>
+      <button type="button" class="button ghost" data-modal-close="reject-modal-{{ row.entry.id }}">Cerrar</button>
+    </div>
+    <div class="docs-modal-body">
+      <form method="post" action="/production/time-entries/{{ row.entry.id }}/reject" data-confirm="Se rechazara esta HH y el usuario debera corregirla antes de reenviarla.">
+        <label>Motivo de rechazo
+          <input type="text" name="decision_note" placeholder="Que debe corregirse" required>
+        </label>
+        <div class="form-actions">
+          <button type="button" class="button secondary" data-modal-close="reject-modal-{{ row.entry.id }}">Cancelar</button>
+          <button type="submit" class="danger">Rechazar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endfor %}
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  function openModal(modal) {
+    modal.hidden = false;
+    modal.setAttribute("aria-hidden", "false");
+    document.body.classList.add("modal-open");
+  }
+
+  function closeModal(modal) {
+    modal.hidden = true;
+    modal.setAttribute("aria-hidden", "true");
+    if (!document.querySelector('.docs-modal:not([hidden])')) {
+      document.body.classList.remove("modal-open");
+    }
+  }
+
+  document.querySelectorAll('[data-modal-open]').forEach(function (trigger) {
+    trigger.addEventListener('click', function () {
+      const modal = document.getElementById(trigger.getAttribute('data-modal-open'));
+      if (modal) {
+        openModal(modal);
+      }
+    });
+  });
+
+  document.querySelectorAll('[data-modal-close]').forEach(function (trigger) {
+    trigger.addEventListener('click', function () {
+      const modal = document.getElementById(trigger.getAttribute('data-modal-close'));
+      if (modal) {
+        closeModal(modal);
+      }
+    });
+  });
+
+  document.querySelectorAll('.docs-modal').forEach(function (modal) {
+    modal.addEventListener('click', function (event) {
+      if (event.target === modal) {
+        closeModal(modal);
+      }
+    });
+  });
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape') return;
+    document.querySelectorAll('.docs-modal:not([hidden])').forEach(function (modal) {
+      closeModal(modal);
+    });
+  });
+});
+</script>
+{% endblock %}
+

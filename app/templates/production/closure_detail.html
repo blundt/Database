@@ -1,0 +1,149 @@
+﻿{% extends 'base.html' %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Cierre semanal</p>
+    <h2>Cierre semana {{ item.week_start }}</h2>
+    <p class="muted">{{ item.project.name }}</p>
+  </div>
+  <div class="actions">
+    <a class="back-link" href="/production/closures">Volver a cierres</a>
+    <a class="button secondary" href="/projects/{{ item.project.id }}">Proyecto</a>
+    {% if not item.reopened_at %}
+    <form method="post" action="/production/closures/{{ item.id }}/reopen" class="inline-form" data-confirm="Se reabrira este cierre semanal para seguir ajustando informacion.">
+      <input type="text" name="note" placeholder="Motivo de reapertura" required>
+      <button type="submit" class="warning">Reabrir</button>
+    </form>
+    {% endif %}
+  </div>
+</section>
+
+<section class="stats-grid">
+  <article class="stat-card"><span>HH plan</span><strong>{{ metrics.plan_hours }}</strong></article>
+  <article class="stat-card"><span>HH real</span><strong>{{ metrics.real_hours }}</strong></article>
+  <article class="stat-card"><span>Desviacion HH</span><strong>{{ metrics.diff_hours }}</strong><small class="muted">{{ metrics.percent }}%</small></article>
+  <article class="stat-card"><span>Costo plan</span><strong>{{ metrics.plan_cost }}</strong><small class="muted">{{ currency }}</small></article>
+  <article class="stat-card"><span>Costo real</span><strong>{{ metrics.real_cost }}</strong><small class="muted">{{ currency }}</small></article>
+  <article class="stat-card"><span>Causas</span><strong>{{ summary.cause_count }}</strong></article>
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h3>Lectura del cierre</h3>
+        <p class="muted">Base cuantitativa para discutir desvio y costo.</p>
+      </div>
+      <span class="badge">Tarifa HH {{ hh_rate }}</span>
+    </div>
+    <div class="info-grid">
+      <div class="info-pair"><span class="detail-label">Desviacion costo</span><strong class="detail-value">{{ metrics.diff_cost }} {{ currency }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Nota de cierre</span><strong class="detail-value">{{ item.note or '-' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Cerrado por</span><strong class="detail-value">{{ item.closed_by_user.username if item.closed_by_user else '-' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Estado</span><strong class="detail-value">{{ 'Reabierto' if item.reopened_at else 'Cerrado' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Entradas plan</span><strong class="detail-value">{{ summary.plan_entry_count }}</strong></div>
+      <div class="info-pair"><span class="detail-label">HH reales</span><strong class="detail-value">{{ summary.actual_entry_count }}</strong></div>
+    </div>
+  </article>
+
+  <article class="card">
+    <form method="post" action="/production/closures/{{ item.id }}/deviations" class="form-shell">
+      <div class="context-banner">
+        <strong>Registrar causa de desviacion</strong>
+        <span class="muted">Usa esta seccion cuando el plan y el real ya no coinciden y hace falta dejar explicacion.</span>
+      </div>
+      <section class="form-section">
+        <div>
+          <h3>Datos de la causa</h3>
+          <p class="form-hint">Deja codigo, HH y nota en el mismo paso.</p>
+        </div>
+        <div class="field-grid two">
+          <label>Causa
+            <select name="cause_code" required>{% for code in cause_codes %}<option value="{{ code }}">{{ code }}</option>{% endfor %}</select>
+            <span class="form-hint">Selecciona la causa principal que mejor explique el desvio.</span>
+          </label>
+          <label>Nota
+            <textarea name="note" placeholder="Que paso realmente y que decision se tomo"></textarea>
+            <span class="form-hint">Sirve para no volver a reconstruir el caso despues.</span>
+          </label>
+        </div>
+        <div class="field-grid three">
+          <label>HH plan
+            <input type="number" step="0.01" min="0" name="plan_hours" value="{{ metrics.plan_hours }}" required>
+          </label>
+          <label>HH real
+            <input type="number" step="0.01" min="0" name="real_hours" value="{{ metrics.real_hours }}" required>
+          </label>
+          <label>Tarifa HH
+            <input type="number" step="0.01" min="0" name="hh_rate" value="{{ hh_rate }}" required>
+          </label>
+        </div>
+        <label>Moneda
+          <input type="text" name="currency" value="{{ currency }}" required>
+        </label>
+      </section>
+      <div class="form-actions">
+        <button type="submit">Guardar causa</button>
+      </div>
+    </form>
+  </article>
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h3>Plan y ejecucion por tarea</h3>
+        <p class="muted">Donde se concentro la diferencia entre lo planificado y lo ejecutado.</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Tarea</th><th>Plan</th><th>Real</th><th>Diff</th></tr></thead>
+        <tbody>
+          {% for row in task_rows %}
+          <tr><td>{{ row.label }}</td><td>{{ row.plan_hours }}</td><td>{{ row.real_hours }}</td><td>{{ row.diff_hours }}</td></tr>
+          {% else %}
+          <tr><td colspan="4">Sin desglose por tarea para esta semana.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </article>
+
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h3>Trazabilidad semanal</h3>
+        <p class="muted">Ultimas entradas de plan y HH aprobadas que alimentan este cierre.</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Origen</th><th>Fecha</th><th>Tarea</th><th>HH</th></tr></thead>
+        <tbody>
+          {% for row in plan_entries %}
+          <tr><td>Plan</td><td>{{ row.day_date }}</td><td>{{ row.project_task.title if row.project_task else '-' }}</td><td>{{ row.planned_hours }}</td></tr>
+          {% endfor %}
+          {% for row in actual_entries %}
+          <tr><td>Real</td><td>{{ row.date }}</td><td>{{ row.project_task.title if row.project_task else '-' }}</td><td>{{ row.hours }}</td></tr>
+          {% endfor %}
+          {% if not plan_entries and not actual_entries %}
+          <tr><td colspan="4">Sin trazabilidad semanal cargada.</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </article>
+</section>
+
+<section class="card">
+  <h3>Causas registradas</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Causa</th><th>Plan HH</th><th>Real HH</th><th>Diff</th><th>Diff costo</th><th>Nota</th></tr></thead>
+      <tbody>{% for row in causes %}<tr><td>{{ row.cause_code }}</td><td>{{ row.plan_hours }}</td><td>{{ row.real_hours }}</td><td>{{ row.diff_hours }}</td><td>{{ row.diff_cost }}</td><td>{{ row.note or '-' }}</td></tr>{% else %}<tr><td colspan="6">Sin causas registradas.</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

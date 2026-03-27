@@ -1,0 +1,178 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Capitulo</p>
+    <h2>{{ item.name }}</h2>
+    <p class="muted">{{ item.budget.title }} / {{ item.budget.project.name }}</p>
+  </div>
+  <div class="actions">
+    <a class="back-link" href="/budgets/{{ item.budget_id }}">Volver al presupuesto</a>
+    <a class="button secondary" href="/projects/{{ item.budget.project_id }}">Proyecto</a>
+    <a class="button secondary" href="/chapters/{{ item.id }}/edit">Editar capitulo</a>
+    <a class="button" href="/chapters/{{ item.id }}/items/materials/new">Agregar materiales</a>
+    <a class="button secondary" href="/chapters/{{ item.id }}/items/labor/new">Agregar HH</a>
+    {% if item.budget.status == "accepted" and item.labor_items and has_permission(current_user, "production.manage") %}
+    <form method="post" action="/chapters/{{ item.id }}/production-tasks" class="inline-form" data-confirm="Se crearan tareas de Produccion para las HH del capitulo que aun no existan.">
+      <button type="submit">Pasar a Produccion</button>
+    </form>
+    {% endif %}
+    {% if item.budget.status == "accepted" and item.materials and has_permission(current_user, "purchases.manage") %}
+    <form method="post" action="/chapters/{{ item.id }}/purchase-request" class="inline-form" data-confirm="Se creara una solicitud de compra borrador con todos los materiales de este capitulo.">
+      <button type="submit">Crear compra borrador</button>
+    </form>
+    {% endif %}
+  </div>
+</section>
+
+<section class="stats-grid">
+  <article class="stat-card"><span>Total base</span><strong>{{ totals.total_base }}</strong><small class="muted">{{ summary.currency }}</small></article>
+  <article class="stat-card"><span>Margen</span><strong>{{ totals.markup_total }}</strong><small class="muted">{{ totals.markup_pct }}%</small></article>
+  <article class="stat-card"><span>Total final</span><strong>{{ totals.total_final }}</strong><small class="muted">{{ summary.currency }}</small></article>
+  <article class="stat-card"><span>Items</span><strong>{{ summary.line_count }}</strong><small class="muted">{{ summary.section_count }} bloques activos</small></article>
+  <article class="stat-card"><span>Peso en presupuesto</span><strong>{{ summary.share_of_budget_pct }}%</strong><small class="muted">Impacto de este capitulo</small></article>
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h3>Resumen rapido</h3>
+        <p class="muted">Lectura corta del capitulo para orientarte antes de editar costos.</p>
+      </div>
+      <div class="actions table-actions">
+        {% if previous_chapter %}<a href="/chapters/{{ previous_chapter.id }}">Capitulo anterior</a>{% endif %}
+        {% if next_chapter %}<a href="/chapters/{{ next_chapter.id }}">Capitulo siguiente</a>{% endif %}
+      </div>
+    </div>
+    <div class="info-grid">
+      <div class="info-pair"><span class="detail-label">Presupuesto</span><strong class="detail-value">{{ item.budget.title }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Proyecto</span><strong class="detail-value">{{ item.budget.project.name }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Orden</span><strong class="detail-value">{{ item.order_no }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Duracion</span><strong class="detail-value">{{ summary.duration_days or '-' }} dias</strong></div>
+      <div class="info-pair"><span class="detail-label">Dotacion</span><strong class="detail-value">{{ summary.crew_size or '-' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Bloques con costo</span><strong class="detail-value">{{ summary.section_count }}</strong></div>
+    </div>
+    {% if item.notes %}
+    <div class="note-box">
+      <strong>Nota del capitulo:</strong>
+      <span class="muted">{{ item.notes }}</span>
+    </div>
+    {% endif %}
+  </article>
+
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h3>Lectura economica</h3>
+        <p class="muted">Relacion entre costo tecnico, margenes y acciones pendientes.</p>
+      </div>
+    </div>
+    <div class="kpi-row">
+      {% for row in margin_rows %}
+      <article class="detail-item">
+        <span class="detail-label">{{ row.label }}</span>
+        <strong class="detail-value">{{ row.amount }}</strong>
+        <small class="muted">{{ row.pct }}%</small>
+      </article>
+      {% endfor %}
+    </div>
+    <ul class="helper-list">
+      {% for note in next_actions %}
+      <li>{{ note }}</li>
+      {% else %}
+      <li>El capitulo ya tiene una estructura economica clara para seguimiento y edicion.</li>
+      {% endfor %}
+    </ul>
+  </article>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h3>Bloques del capitulo</h3>
+      <p class="muted">Cada bloque muestra cantidad de items, subtotal y acceso directo para cargar mas costo.</p>
+    </div>
+  </div>
+  <div class="kpi-row">
+    {% for row in section_nav %}
+    <article class="detail-item">
+      <span class="detail-label"><a href="#section-{{ row.key }}">{{ row.label }}</a></span>
+      <strong class="detail-value">{{ row.count }}</strong>
+      <small class="muted">items</small>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="section-stack">
+  {% for section in sections %}
+  <details class="card" id="section-{{ section.key }}">
+    <summary class="section-head" style="cursor:pointer;">
+      <div>
+        <h3>{{ section.label }}</h3>
+        <p class="muted">{{ section.count }} items / subtotal {{ section.subtotal }} / {{ section.share_pct }}% del costo base</p>
+      </div>
+      <span class="badge">Abrir bloque</span>
+    </summary>
+
+    <div class="card-head">
+      <div>
+        <h3>{{ section.label }}</h3>
+        <p class="muted">Trabaja esta categoria sin cargar a la vista con el resto del capitulo.</p>
+      </div>
+      <a class="button small" href="/chapters/{{ item.id }}/items/{{ section.key }}/new">Agregar</a>
+    </div>
+
+    <div class="stack-sm">
+      {% for row in section['items'] %}
+      <div class="summary-strip">
+        <div class="section-head">
+          <div>
+            <strong>{{ row.item.description }}</strong>
+            {% if section.key == 'materials' %}
+            <p class="muted">{{ row.item.qty }} {{ row.item.unit }} x {{ row.item.unit_cost }}{% if row.item.material_id %} / Catalogo{% endif %}</p>
+            {% else %}
+            <p class="muted">{{ row.detail }}</p>
+            {% endif %}
+            {% if row.item.notes %}<p class="muted">{{ row.item.notes }}</p>{% endif %}
+          </div>
+          <div class="actions table-actions">
+            <strong>{{ row.total }}</strong>
+            <a href="/chapters/{{ item.id }}/items/{{ section.key }}/{{ row.item.id }}/edit">Editar</a>
+            <form method="post" action="/chapters/{{ item.id }}/items/{{ section.key }}/{{ row.item.id }}/delete" class="inline-form" data-confirm="Se eliminara este item del capitulo."><button type="submit">Eliminar</button></form>
+          </div>
+        </div>
+      </div>
+      {% else %}
+      <p class="list-empty">{{ section.empty_hint }}</p>
+      {% endfor %}
+    </div>
+  </details>
+  {% endfor %}
+</section>
+
+<script>
+(() => {
+  function openTargetFromHash() {
+    if (!window.location.hash || !window.location.hash.startsWith('#section-')) return;
+    const target = document.querySelector(window.location.hash);
+    if (target && target.tagName === 'DETAILS') {
+      target.open = true;
+    }
+  }
+
+  document.querySelectorAll('a[href^="#section-"]').forEach((link) => {
+    link.addEventListener('click', () => {
+      const target = document.querySelector(link.getAttribute('href'));
+      if (target && target.tagName === 'DETAILS') {
+        target.open = true;
+      }
+    });
+  });
+
+  window.addEventListener('hashchange', openTargetFromHash);
+  openTargetFromHash();
+})();
+</script>
+{% endblock %}

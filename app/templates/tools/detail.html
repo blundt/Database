@@ -1,0 +1,60 @@
+﻿{% extends 'base.html' %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h2>{{ item.name }}</h2>
+    <p class="muted">{{ item.category }} / {{ item.output_render_mode }}</p>
+  </div>
+</section>
+<section class="grid two">
+  <article class="card">
+    <h3>Ejecutar</h3>
+    <form method="post" action="/tools/{{ item.id }}/execute" class="form-grid single">
+      {% if schema_fields %}
+        {% for field in schema_fields %}
+        <label>
+          {{ field.label or field.name }}
+          {% if field.type == 'textarea' %}
+          <textarea name="field_{{ field.name }}"></textarea>
+          {% elif field.type == 'select' %}
+          <select name="field_{{ field.name }}">
+            {% for option in field.options or [] %}
+              {% if option is mapping %}
+              <option value="{{ option.value }}">{{ option.label }}</option>
+              {% else %}
+              <option value="{{ option }}">{{ option }}</option>
+              {% endif %}
+            {% endfor %}
+          </select>
+          {% else %}
+          <input type="{{ 'number' if field.type == 'number' else 'text' }}" name="field_{{ field.name }}">
+          {% endif %}
+        </label>
+        {% endfor %}
+      {% else %}
+      <label>Payload JSON<textarea name="payload_json">{}</textarea></label>
+      {% endif %}
+      <button type="submit">Ejecutar</button>
+    </form>
+  </article>
+  <article class="card">
+    <h3>Definicion</h3>
+    <p><strong>Key:</strong> {{ item.key }}</p>
+    <p><strong>Webhook:</strong> {{ item.n8n_webhook_path }}</p>
+    <p>{{ item.description }}</p>
+  </article>
+</section>
+<section class="card">
+  <h3>Historial</h3>
+  <table>
+    <thead><tr><th>Fecha</th><th>Usuario</th><th>Estado</th><th>Duracion</th><th>Resultado</th></tr></thead>
+    <tbody>
+      {% for row in executions %}
+      <tr><td>{{ row.created_at.strftime('%Y-%m-%d %H:%M') }}</td><td>{{ row.user.username if row.user else '-' }}</td><td>{{ row.status }}</td><td>{{ row.duration_ms }} ms</td><td><pre>{{ row.output_json or row.error_message }}</pre></td></tr>
+      {% else %}
+      <tr><td colspan="5">Sin ejecuciones.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

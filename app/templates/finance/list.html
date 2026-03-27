@@ -1,0 +1,109 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Finanzas</p>
+    <h2>Panel economico operativo</h2>
+    <p class="muted page-subtitle">Detecta rapido borradores, pagos pendientes, falta de respaldo y conciliaciones abiertas por proyecto o movimiento.</p>
+  </div>
+  <div class="actions">
+    <a class="button" href="/finance/new">Nuevo movimiento</a>
+    <a class="button secondary" href="/finance/categories">Categorias</a>
+    <a class="button secondary" href="/finance/export/xlsx">Exportar Excel</a>
+  </div>
+</section>
+
+<section class="stats-grid">
+  <article class="stat-card"><span>Gastos activos</span><strong>{{ summary.expense_total }}</strong><small class="muted">No anulados</small></article>
+  <article class="stat-card"><span>Ingresos activos</span><strong>{{ summary.income_total }}</strong><small class="muted">No anulados</small></article>
+  <article class="stat-card"><span>Pendientes de pago</span><strong>{{ summary.pending_payment_count }}</strong><small class="muted">{{ summary.unpaid_total }}</small></article>
+  <article class="stat-card"><span>Sin conciliar</span><strong>{{ summary.unreconciled_count }}</strong><small class="muted">Requieren control</small></article>
+  <article class="stat-card"><span>Sin respaldo</span><strong>{{ summary.missing_support_count }}</strong><small class="muted">Adjunto faltante</small></article>
+  <article class="stat-card"><span>Proyecto con mas gasto</span><strong>{{ summary.top_project_name or 'Sin datos' }}</strong><small class="muted">{{ summary.top_project_amount if summary.top_project_name else '' }}</small></article>
+</section>
+
+<section class="card">
+  <form method="get" class="form-shell">
+    <section class="form-section">
+      <div>
+        <h3>Filtrar lectura economica</h3>
+        <p class="form-hint">Reduce ruido para revisar solo lo que requiere accion ahora.</p>
+      </div>
+      <div class="field-grid three">
+        <label>Estado contable
+          <select name="status">
+            <option value="">Todos</option>
+            {% for row in finance_statuses %}
+            <option value="{{ row }}" {% if selected_status == row %}selected{% endif %}>{{ status_label(row) }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Estado de pago
+          <select name="payment_status">
+            <option value="">Todos</option>
+            {% for row in payment_statuses %}
+            <option value="{{ row }}" {% if selected_payment_status == row %}selected{% endif %}>{{ status_label(row) }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Proyecto
+          <select name="project_id">
+            <option value="">Todos los proyectos</option>
+            {% for row in projects %}
+            <option value="{{ row.id }}" {% if selected_project_id == row.id %}selected{% endif %}>{{ row.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      <div class="form-actions">
+        <button type="submit">Aplicar filtros</button>
+        <a class="button secondary" href="/finance">Limpiar</a>
+      </div>
+    </section>
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h3>Movimientos priorizados</h3>
+      <p class="muted">La cola pone primero lo que aun no esta contabilizado o necesita pago, conciliacion o respaldo.</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Fecha</th><th>Movimiento</th><th>Estado clave</th><th>Monto</th><th>Atencion ahora</th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td>{{ row.transaction.date }}</td>
+          <td>
+            <a href="/finance/{{ row.transaction.id }}">{{ status_label(row.transaction.type) }} #{{ row.transaction.id }}</a>
+            <div class="muted">{{ row.transaction.description or row.transaction.vendor_name or 'Sin descripcion operativa' }}</div>
+            <div class="muted">
+              {% if row.transaction.project %}<a href="/projects/{{ row.transaction.project.id }}">{{ row.transaction.project.name }}</a>{% else %}Sin proyecto{% endif %}
+              {% if row.purchase_request %} / <a href="/purchases/{{ row.purchase_request.id }}">Compra #{{ row.purchase_request.id }}</a>{% endif %}
+            </div>
+          </td>
+          <td>
+            <div><span class="status-badge status-{{ row.transaction.status }}">{{ status_label(row.transaction.status) }}</span></div>
+            <div class="muted">{{ status_label(row.transaction.payment_status) }} · {{ 'Conciliado' if row.transaction.is_reconciled else 'Sin conciliar' }}</div>
+            <div class="muted">{{ 'Con respaldo' if row.has_support else 'Falta respaldo' }}</div>
+          </td>
+          <td>
+            <strong>{{ row.amount }} {{ row.transaction.currency }}</strong>
+            <div class="muted">{{ row.transaction.vendor_name or row.transaction.category or 'Sin contraparte' }}</div>
+          </td>
+          <td>
+            <strong>{{ row.next_action }}</strong>
+            <div class="muted">{{ row.action_detail }}</div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5">No hay movimientos para el filtro seleccionado.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

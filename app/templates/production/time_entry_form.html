@@ -1,0 +1,120 @@
+﻿{% extends 'base.html' %}
+{% block content %}
+{% set current_project_id = item.project_id if item else selected_project_id %}
+{% set current_task_id = item.project_task_id if item else selected_task_id %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">HH</p>
+    <h2>{{ 'Editar registro de HH' if item else 'Nuevo registro de HH' }}</h2>
+    <p class="muted">El formulario muestra proyecto, tarea y retorno para reducir errores de cruce y no perder contexto operativo.</p>
+  </div>
+  <a class="back-link" href="{{ return_to or '/production/time-entries' }}">Volver</a>
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <form method="post" class="form-shell">
+      <input type="hidden" name="return_to" value="{{ return_to or '' }}">
+      <div class="context-banner">
+        <strong>{{ status_label(item.status) if item else 'Nuevo registro en borrador' }}</strong>
+        <span class="muted">{% if selected_task %}Estas cargando contexto para la tarea {{ selected_task.title }}.{% elif item and item.project_task %}Registro asociado a {{ item.project_task.title }}.{% else %}Elige proyecto y, si existe, tarea concreta para evitar devoluciones.{% endif %}</span>
+      </div>
+
+      {% if selected_task %}
+      <div class="info-grid">
+        <div class="info-pair"><span class="detail-label">Proyecto</span><strong class="detail-value">{{ selected_task.project.name }}</strong></div>
+        <div class="info-pair"><span class="detail-label">Responsable tarea</span><strong class="detail-value">{{ selected_task.assigned_to_user.username if selected_task.assigned_to_user else '-' }}</strong></div>
+        <div class="info-pair"><span class="detail-label">HH plan tarea</span><strong class="detail-value">{{ selected_task.planned_hours or '-' }}</strong></div>
+        <div class="info-pair"><span class="detail-label">Vence</span><strong class="detail-value">{{ selected_task.due_date or '-' }}</strong></div>
+      </div>
+      {% endif %}
+
+      <section class="form-section">
+        <div>
+          <h3>Donde se trabajo</h3>
+          <p class="form-hint">Primero proyecto, despues tarea. La lista de tareas se limpia segun el proyecto elegido.</p>
+        </div>
+        <div class="field-grid two">
+          <label>Proyecto
+            <select name="project_id" required data-project-select>
+              {% for row in projects %}
+              <option value="{{ row.id }}" {% if current_project_id == row.id %}selected{% endif %}>{{ row.name }} / {{ row.client.name if row.client else '-' }}</option>
+              {% endfor %}
+            </select>
+            <span class="form-hint">Obligatorio para registrar HH en el flujo correcto.</span>
+          </label>
+          <label>Tarea
+            <select name="project_task_id" data-task-select>
+              <option value="">Sin asociar a una tarea puntual</option>
+              {% for row in tasks %}
+              <option value="{{ row.id }}" data-project-id="{{ row.project_id }}" {% if current_task_id == row.id %}selected{% endif %}>{{ row.title }} / {{ row.project.name if row.project else '-' }}</option>
+              {% endfor %}
+            </select>
+            <span class="form-hint">Cuando exista la tarea, seleccionarla mejora avance, aprobacion y cierre.</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <div>
+          <h3>Cuanto se trabajo</h3>
+          <p class="form-hint">Usa la fecha real y HH reales; el sistema la guarda en borrador hasta que decidas enviarla.</p>
+        </div>
+        <div class="field-grid two">
+          <label>Fecha de trabajo
+            <input type="date" name="work_date" value="{{ item.date if item else '' }}" required>
+            <span class="form-hint">No uses la fecha de carga si no coincide con la ejecucion real.</span>
+          </label>
+          <label>Horas trabajadas
+            <input type="number" step="0.01" min="0.01" name="hours" value="{{ item.hours if item else '' }}" required placeholder="8">
+            <span class="form-hint">Usa decimales solo cuando realmente ayuden.</span>
+          </label>
+        </div>
+        <label>Notas para aprobacion
+          <textarea name="notes" placeholder="Trabajo hecho, bloqueo, aclaracion o criterio para quien aprueba">{{ item.notes if item else '' }}</textarea>
+          <span class="form-hint">Una nota breve pero concreta evita rechazos innecesarios.</span>
+        </label>
+      </section>
+
+      <div class="form-actions">
+        <a class="button secondary" href="{{ return_to or '/production/time-entries' }}">Cancelar</a>
+        <button type="submit">{{ 'Guardar cambios' if item else 'Guardar HH' }}</button>
+      </div>
+    </form>
+  </article>
+
+  <article class="card">
+    <h3>Antes de guardar</h3>
+    <ul class="helper-list">
+      <li>Si la tarea no corresponde al proyecto elegido, dejala vacia y corrige el contexto.</li>
+      <li>Si vienes desde una tarea, usa el retorno para seguir el flujo sin perder foco.</li>
+      <li>Si la HH fue rechazada antes, deja claro que cambiaste para no repetir la devolucion.</li>
+    </ul>
+  </article>
+</section>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const projectSelect = document.querySelector("[data-project-select]");
+  const taskSelect = document.querySelector("[data-task-select]");
+  if (!projectSelect || !taskSelect) {
+    return;
+  }
+  const options = Array.from(taskSelect.querySelectorAll("option[data-project-id]"));
+  function syncTasks() {
+    const projectId = projectSelect.value;
+    options.forEach((option) => {
+      const match = !projectId || option.dataset.projectId === projectId;
+      option.hidden = !match;
+      option.disabled = !match;
+    });
+    const selected = taskSelect.options[taskSelect.selectedIndex];
+    if (selected && selected.hidden) {
+      taskSelect.value = "";
+    }
+  }
+  projectSelect.addEventListener("change", syncTasks);
+  syncTasks();
+});
+</script>
+{% endblock %}

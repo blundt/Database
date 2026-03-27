@@ -1,0 +1,889 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+<style>
+
+.weekly-grid {
+
+  display: grid;
+
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+
+  gap: 1rem;
+
+}
+
+.weekly-day {
+
+  border: 1px solid rgba(15, 23, 42, 0.12);
+
+  border-radius: 1rem;
+
+  padding: 1rem;
+
+  background: rgba(255, 255, 255, 0.9);
+
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 0.85rem;
+
+}
+
+.weekly-day.sin_carga { border-color: rgba(180, 83, 9, 0.35); background: rgba(255, 247, 237, 0.92); }
+
+.weekly-day.sobre_real { border-color: rgba(185, 28, 28, 0.35); background: rgba(254, 242, 242, 0.92); }
+
+.weekly-day.alineado { border-color: rgba(21, 128, 61, 0.25); }
+
+.weekly-day-head { display: flex; justify-content: space-between; gap: 0.75rem; align-items: baseline; }
+
+.weekly-day-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
+
+.weekly-metric { padding: 0.65rem; border-radius: 0.85rem; background: rgba(15, 23, 42, 0.04); }
+
+.weekly-metric span { display: block; font-size: 0.78rem; color: var(--muted-text, #64748b); }
+
+.weekly-metric strong { display: block; margin-top: 0.2rem; }
+
+.weekly-entries { display: flex; flex-direction: column; gap: 0.75rem; }
+
+.weekly-entry { border: 1px solid rgba(15, 23, 42, 0.1); border-radius: 0.85rem; padding: 0.75rem; background: rgba(248, 250, 252, 0.95); }
+
+.weekly-entry-main { display: flex; justify-content: space-between; gap: 0.75rem; align-items: flex-start; }
+
+.weekly-entry-meta { margin-top: 0.35rem; font-size: 0.9rem; color: var(--muted-text, #64748b); }
+
+.weekly-aux { margin-top: 1rem; }
+.weekly-support { margin-top: 1rem; }
+.weekly-support summary { cursor: pointer; font-weight: 600; }
+.weekly-support-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-top: 0.9rem; }
+.weekly-support-list { margin: 0; padding-left: 1.1rem; color: var(--muted-text, #64748b); }
+.weekly-support-list li + li { margin-top: 0.35rem; }
+.weekly-compact-note { display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; flex-wrap: wrap; padding: 0.9rem 1rem; border: 1px solid rgba(15, 23, 42, 0.08); border-radius: 1rem; background: rgba(248, 250, 252, 0.92); margin-bottom: 1rem; }
+.weekly-compact-links { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+.weekly-note {
+  margin-top: 0.55rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: 0.8rem;
+  background: rgba(241, 245, 249, 0.92);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  display: grid;
+  gap: 0.3rem;
+}
+.crew-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.5rem; margin-top: 0.5rem; }
+.crew-picker.compact { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.crew-option { display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.7rem; border: 1px solid rgba(15, 23, 42, 0.1); border-radius: 0.75rem; background: rgba(248, 250, 252, 0.92); }
+.detail-label { display: block; font-size: 0.8rem; color: var(--muted-text, #64748b); font-weight: 600; }
+.button.secondary.weekly-action-submit,
+button.secondary.weekly-action-submit { background: #b91c1c; border-color: #991b1b; color: #fff; box-shadow: none; }
+.button.secondary.weekly-action-submit:hover,
+button.secondary.weekly-action-submit:hover { background: #991b1b; border-color: #7f1d1d; color: #fff; }
+.button.secondary.weekly-action-pending,
+button.secondary.weekly-action-pending { background: #f59e0b; border-color: #d97706; color: #111827; box-shadow: none; }
+.button.secondary.weekly-action-pending:hover,
+button.secondary.weekly-action-pending:hover { background: #d97706; border-color: #b45309; color: #111827; }
+.button.secondary.weekly-action-approved,
+button.secondary.weekly-action-approved { background: #2563eb; border-color: #1d4ed8; color: #fff; box-shadow: none; }
+.button.secondary.weekly-action-approved:hover,
+button.secondary.weekly-action-approved:hover { background: #1d4ed8; border-color: #1e40af; color: #fff; }
+
+@media (max-width: 1600px) {
+
+  .weekly-grid {
+
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+  }
+
+}
+
+@media (max-width: 1100px) {
+
+  .weekly-grid {
+
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  }
+
+}
+
+@media (max-width: 700px) {
+
+  .weekly-grid {
+
+    grid-template-columns: 1fr;
+
+  }
+
+}
+
+</style>
+
+
+
+<section class="page-head">
+
+  <div>
+
+    <p class="eyebrow">Planificacion</p>
+
+    <h2>Semana operativa</h2>
+
+    <p class="muted">Semana activa {{ week_start }} a {{ week_end }}. Primero lees dias, tareas, personas y HH; el apoyo queda comprimido debajo.</p>
+
+  </div>
+
+  <div class="actions">
+
+    <a class="back-link" href="/production/tasks">Volver a produccion</a>
+
+    <a class="button secondary" href="/production/weekly?week_start={{ prev_week }}{% if selected_project_id %}&project_id={{ selected_project_id }}{% endif %}{% if selected_task_id %}&task_id={{ selected_task_id }}{% endif %}{% if selected_user_id %}&user_id={{ selected_user_id }}{% endif %}">Semana anterior</a>
+
+    <a class="button secondary" href="/production/weekly?week_start={{ next_week }}{% if selected_project_id %}&project_id={{ selected_project_id }}{% endif %}{% if selected_task_id %}&task_id={{ selected_task_id }}{% endif %}{% if selected_user_id %}&user_id={{ selected_user_id }}{% endif %}">Semana siguiente</a>
+
+    <button type="button" class="button" data-modal-open="weekly-add-modal">Planificar semana</button>
+
+  </div>
+
+</section>
+
+
+
+{% if selected_task %}
+
+<section class="card">
+
+  <div class="context-banner">
+
+    <strong>Tarea en foco</strong>
+
+    <span class="muted"><a href="/production/tasks/{{ selected_task.id }}">{{ selected_task.title }}</a> / {{ selected_task.project.name }} / encargado {{ selected_task.assigned_to_user.username if selected_task.assigned_to_user else '-' }} / crew {{ selected_task.operative_users|map(attribute='username')|join(', ') if selected_task.operative_users else 'sin crew operativo' }}</span>
+
+  </div>
+
+</section>
+
+{% endif %}
+
+
+
+<section class="stats-grid">
+
+  <article class="stat-card"><span>HH planificadas</span><strong>{{ summary.planned_hours }}</strong></article>
+
+  <article class="stat-card"><span>HH reales aprobadas</span><strong>{{ summary.actual_hours }}</strong></article>
+
+  <article class="stat-card"><span>Asignaciones de la semana</span><strong>{{ summary.assignment_count }}</strong></article>
+
+  <article class="stat-card"><span>Dias sin carga</span><strong>{{ summary.days_with_gap }}</strong></article>
+
+  <article class="stat-card"><span>Dias con real sobre plan</span><strong>{{ summary.days_overloaded }}</strong></article>
+
+</section>
+
+<section class="weekly-compact-note">
+  <div>
+    <strong>Foco semanal</strong>
+    <p class="muted">{{ alerts[0] if alerts else "La semana no muestra alertas operativas visibles." }}</p>
+  </div>
+  <div class="weekly-compact-links">
+    <a href="/production/planning?active_date={{ week_start }}">Ver dia inicial</a>
+    <a href="/production/time-entries">Revisar HH</a>
+    <a href="/production/time-entries/pending">Aprobar HH</a>
+  </div>
+</section>
+
+<section class="card">
+
+  <div class="card-head">
+
+    <div>
+
+      <h3>Semana en tarjetas</h3>
+
+      <p class="muted">Cada tarjeta pone primero tarea, encargado, usuario operativo y HH del dia.</p>
+
+    </div>
+
+    <button type="button" class="button secondary" data-modal-open="weekly-add-modal">Agregar asignacion</button>
+
+  </div>
+
+  <div class="weekly-grid">
+
+    {% for day in day_cards %}
+
+    <article class="weekly-day {{ day.state }}">
+
+      <div class="weekly-day-head">
+
+        <div>
+
+          <strong>{{ day.weekday_label }}</strong>
+
+          <div class="muted">{{ day.date }}</div>
+
+        </div>
+
+        <button type="button" class="button secondary" data-modal-open="weekly-add-modal" data-plan-date="{{ day.date }}">Agregar</button>
+
+      </div>
+
+      <div class="weekly-day-metrics">
+
+        <div class="weekly-metric"><span>Plan</span><strong>{{ day.planned_hours }}</strong></div>
+
+        <div class="weekly-metric"><span>Real</span><strong>{{ day.actual_hours }}</strong></div>
+
+        <div class="weekly-metric"><span>Diff</span><strong>{{ day.diff_hours }}</strong></div>
+
+      </div>
+
+      <div class="weekly-entries">
+
+        {% for row in day.entries %}
+
+        <article class="weekly-entry">
+
+          <div class="weekly-entry-main">
+
+            <div>
+
+              <strong>{% if row.project_task %}<a href="/production/tasks/{{ row.project_task.id }}">{{ row.project_task.title }}</a>{% else %}Sin tarea puntual{% endif %}</strong>
+
+              <div class="weekly-entry-meta">{{ row.user.username if row.user else 'Sin asignar' }} / {{ row.project.name if row.project else '-' }}{% if row.project_task and row.project_task.assigned_to_user %} / encargado {{ row.project_task.assigned_to_user.username }}{% endif %}</div>
+
+              <div class="weekly-entry-meta">
+                {{ row.planned_hours }} HH
+                / {% if row.operational_subtask_state == 'balanced' %}completo{% elif row.operational_subtask_state == 'under' %}pendiente por repartir{% elif row.operational_subtask_state == 'over' %}excedido{% else %}sin reparto{% endif %}
+                / {{ row.operational_subtask_hours }} de {{ row.planned_hours }} HH
+              </div>
+
+              {% if row.operational_subtasks %}
+              <div class="weekly-entry-meta">
+                {% if row.operational_subtasks|length == 1 %}
+                {{ row.operational_subtasks[0].title }}
+                {% else %}
+                {{ row.operational_subtasks|length }} subtareas operativas
+                {% endif %}
+              </div>
+              {% elif row.project_subtask %}
+              <div class="weekly-entry-meta">
+                Ref. macro: {{ row.project_subtask.title }}
+              </div>
+              {% endif %}
+
+              {% if row.scope_approved_hours or row.scope_draft_count or row.scope_submitted_count or row.scope_rejected_count %}
+              <div class="weekly-entry-meta">Aprobado {{ row.scope_approved_hours }} / draft {{ row.scope_draft_count }} / pendientes <a href="/production/time-entries/pending">{{ row.scope_submitted_count }}</a> / rechazadas {{ row.scope_rejected_count }}</div>
+              {% endif %}
+
+            </div>
+
+            <div class="actions table-actions">
+            {% if row.project_task %}<a class="button secondary" href="/production/tasks/{{ row.project_task.id }}">Abrir tarea</a>{% endif %}
+            {% if row.user_id and row.date <= today and not row.scope_locked %}
+            <form method="post" action="/production/weekly/{{ row.id }}/log-time" class="inline-form" data-confirm="Se pasara esta carga semanal a HH ejecutada y quedara enviada a revision.">
+              <input type="hidden" name="week_start" value="{{ week_start }}">
+              <input type="hidden" name="return_to" value="/production/weekly?week_start={{ week_start }}{% if selected_project_id %}&project_id={{ selected_project_id }}{% endif %}{% if selected_task_id %}&task_id={{ selected_task_id }}{% endif %}{% if selected_user_id %}&user_id={{ selected_user_id }}{% endif %}">
+              <button type="submit" class="button secondary weekly-action-submit">Registrar ejecucion</button>
+            </form>
+            {% endif %}
+            <button type="button" class="button secondary" data-modal-open="weekly-detail-modal-{{ row.id }}">Detalle operativo</button>
+            {% if row.scope_submitted_count %}
+            <a class="button secondary weekly-action-pending" href="/production/time-entries/pending">Pendiente de aprobacion</a>
+            {% elif row.scope_approved_hours %}
+            <a class="button secondary weekly-action-approved" href="/production/time-entries">Aprobada</a>
+            {% else %}
+            <button type="button" class="button" data-modal-open="weekly-adjust-modal-{{ row.id }}">Ajustar</button>
+            {% endif %}
+          </div>
+
+          </div>
+
+{% if not row.scope_locked %}
+<div class="docs-modal" id="weekly-adjust-modal-{{ row.id }}" hidden aria-hidden="true">
+  <div class="docs-modal-card docs-modal-card--narrow" role="dialog" aria-modal="true" aria-labelledby="weekly-adjust-title-{{ row.id }}">
+    <div class="docs-modal-head">
+      <div>
+        <h3 id="weekly-adjust-title-{{ row.id }}">Ajustar carga semanal</h3>
+        <p class="muted">{% if row.project_task %}{{ row.project_task.title }}{% else %}Sin tarea puntual{% endif %} / {{ row.date }}</p>
+      </div>
+      <button type="button" class="button ghost" data-modal-close="weekly-adjust-modal-{{ row.id }}">Cerrar</button>
+    </div>
+    <div class="docs-modal-body">
+      <form method="post" action="/production/weekly/{{ row.id }}/edit" class="form-shell">
+        <input type="hidden" name="return_to" value="/production/weekly?week_start={{ week_start }}{% if selected_project_id %}&project_id={{ selected_project_id }}{% endif %}{% if selected_task_id %}&task_id={{ selected_task_id }}{% endif %}{% if selected_user_id %}&user_id={{ selected_user_id }}{% endif %}">
+        <input type="hidden" name="week_start" value="{{ week_start }}">
+        <input type="hidden" name="project_id" value="{{ row.project_id }}">
+        <input type="hidden" name="project_task_id" value="{{ row.project_task_id or '' }}">
+        {% set row_users = row.assignable_users if row.project_task_id else users %}
+        {% if row.project_task_id %}
+        <div class="context-banner">
+          <strong>Personas validas para esta tarea</strong>
+          <span class="muted">Puedes dejar la carga sin asignar, marcar solo una persona o repartir estas HH entre varias del crew operativo o el encargado.</span>
+        </div>
+        <div>
+          <span class="detail-label">Crew / encargado disponible</span>
+          <div class="crew-picker compact">
+            {% for worker in row_users %}
+            <label class="crew-option">
+              <input type="checkbox" name="user_ids" value="{{ worker.id }}" {% if row.user_id == worker.id %}checked{% endif %}>
+              <span>{{ worker.username }}{% if row.project_task and row.project_task.assigned_to_user_id == worker.id %} - encargado{% endif %}</span>
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+        {% if row.project_task_id %}
+        <div class="field-grid three">
+          <label>Dia de ejecucion
+            <input type="date" name="day_date" value="{{ row.date }}" required>
+          </label>
+          <label>Subtarea operativa
+            <select name="project_subtask_id">
+              <option value="">Sin subtarea puntual</option>
+              {% for subtask in row.project_task.subtasks %}
+              <option value="{{ subtask.id }}" {% if row.project_subtask_id == subtask.id %}selected{% endif %}>{{ subtask.sequence_order }}. {{ subtask.title }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>HH totales a repartir
+            <input type="number" step="0.01" min="0.01" name="planned_hours" value="{{ row.planned_hours }}" required>
+          </label>
+        </div>
+        {% else %}
+        <div class="field-grid three">
+          <label>Persona asignada
+            <select name="user_id">
+              <option value="">Sin asignar</option>
+              {% for worker in row_users %}
+              <option value="{{ worker.id }}" {% if row.user_id == worker.id %}selected{% endif %}>{{ worker.username }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>Dia de ejecucion
+            <input type="date" name="day_date" value="{{ row.date }}" required>
+          </label>
+          <label>HH planificadas
+            <input type="number" step="0.01" min="0.01" name="planned_hours" value="{{ row.planned_hours }}" required>
+          </label>
+        </div>
+        <label>Nota operativa del dia
+          <textarea name="notes" rows="5" placeholder="Usa este campo para indicar que debe hacerse hoy, que revisar primero, que cambio del plan original o que criterio tecnico debe seguirse durante esta jornada.">{{ row.notes or '' }}</textarea>
+          <small class="muted">Usa este campo para indicar que debe hacerse hoy, que revisar primero, que cambio del plan original o que criterio tecnico debe seguirse durante esta jornada.</small>
+        </label>
+        {% endif %}
+        {% if row.project_task_id %}
+        <label>Nota operativa del dia
+          <textarea name="notes" rows="5" placeholder="Usa este campo para indicar que debe hacerse hoy, que revisar primero, que cambio del plan original o que criterio tecnico debe seguirse durante esta jornada.">{{ row.notes or '' }}</textarea>
+          <small class="muted">Usa este campo para indicar que debe hacerse hoy, que revisar primero, que cambio del plan original o que criterio tecnico debe seguirse durante esta jornada.</small>
+        </label>
+        <div class="weekly-entry-meta">Si marcas varias personas, el sistema reparte estas HH entre ellas y agrega las asignaciones necesarias sin tocar otras cargas existentes.</div>
+        {% endif %}
+        <div class="form-actions">
+          <button type="button" class="button secondary" data-modal-close="weekly-adjust-modal-{{ row.id }}">Cancelar</button>
+          <button type="submit">Guardar ajuste</button>
+        </div>
+      </form>
+      <form method="post" action="/production/weekly/{{ row.id }}/delete" class="inline-form" onsubmit="return confirm('Eliminar esta asignacion semanal?');">
+        <input type="hidden" name="week_start" value="{{ week_start }}">
+        <input type="hidden" name="return_to" value="/production/weekly?week_start={{ week_start }}{% if selected_project_id %}&project_id={{ selected_project_id }}{% endif %}{% if selected_task_id %}&task_id={{ selected_task_id }}{% endif %}{% if selected_user_id %}&user_id={{ selected_user_id }}{% endif %}">
+        <button type="submit" class="button secondary">Eliminar</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="docs-modal" id="weekly-detail-modal-{{ row.id }}" hidden aria-hidden="true">
+  <div class="docs-modal-card" role="dialog" aria-modal="true" aria-labelledby="weekly-detail-title-{{ row.id }}">
+    <div class="docs-modal-head">
+      <div>
+        <h3 id="weekly-detail-title-{{ row.id }}">Detalle operativo</h3>
+        <p class="muted">{{ row.user.username if row.user else 'Sin asignar' }} / {{ row.date }} / {% if row.project_task %}{{ row.project_task.title }}{% else %}Sin tarea puntual{% endif %}</p>
+      </div>
+      <button type="button" class="button ghost" data-modal-close="weekly-detail-modal-{{ row.id }}">Cerrar</button>
+    </div>
+    <div class="docs-modal-body">
+      <div class="context-banner">
+        <strong>HH asignadas {{ row.planned_hours }}</strong>
+        <span class="muted">Repartidas {{ row.operational_subtask_hours }} HH{% if row.operational_subtask_state == 'under' %} / faltan {{ row.operational_subtask_gap_hours }} HH{% elif row.operational_subtask_state == 'over' %} / sobran {{ row.operational_subtask_gap_hours }} HH{% else %} / sin diferencia visible{% endif %}</span>
+      </div>
+      {% if row.scope_locked %}
+      <div class="context-banner">
+        <strong>{% if row.scope_submitted_count %}Pendiente de aprobacion{% else %}HH aprobada{% endif %}</strong>
+        <span class="muted">El detalle operativo queda en solo lectura mientras esta asignacion tenga HH enviada o aprobada.</span>
+      </div>
+      {% else %}
+      <form method="post" action="/production/weekly/{{ row.id }}/detail" class="form-shell">
+        <input type="hidden" name="week_start" value="{{ week_start }}">
+        <input type="hidden" name="return_to" value="/production/weekly?week_start={{ week_start }}{% if selected_project_id %}&project_id={{ selected_project_id }}{% endif %}{% if selected_task_id %}&task_id={{ selected_task_id }}{% endif %}{% if selected_user_id %}&user_id={{ selected_user_id }}{% endif %}">
+        <label>Nota operativa general del dia
+          <textarea name="notes" rows="5" placeholder="Indica el foco general de la jornada para esta asignacion individual.">{{ row.notes or '' }}</textarea>
+          <small class="muted">Esta nota sigue siendo general para la asignacion del dia. Las subtareas de abajo permiten repartir HH entre procesos concretos.</small>
+        </label>
+        <div class="form-actions">
+          <button type="submit" class="button secondary">Guardar nota general</button>
+        </div>
+      </form>
+
+      <form method="post" action="/production/weekly/{{ row.id }}/subtasks" class="form-shell">
+        <input type="hidden" name="week_start" value="{{ week_start }}">
+        <input type="hidden" name="return_to" value="/production/weekly?week_start={{ week_start }}{% if selected_project_id %}&project_id={{ selected_project_id }}{% endif %}{% if selected_task_id %}&task_id={{ selected_task_id }}{% endif %}{% if selected_user_id %}&user_id={{ selected_user_id }}{% endif %}">
+        <div class="field-grid three">
+          <label>Titulo de subtarea
+            <input type="text" name="title" required placeholder="Ej. Aplicar gelcoat">
+          </label>
+          <label>Categoria
+            <select name="category" required>
+              {% for category in work_plan_entry_subtask_categories %}
+              <option value="{{ category }}">{{ category }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>HH de la subtarea
+            <input type="number" name="planned_hours" step="0.01" min="0.01" required placeholder="2.0">
+          </label>
+        </div>
+        <label>Detalle especifico de la subtarea
+          <textarea name="notes" rows="3" placeholder="Opcional: detalle tecnico puntual de esta subtarea."></textarea>
+        </label>
+        <div class="form-actions">
+          <button type="submit">Agregar subtarea</button>
+        </div>
+      </form>
+      {% endif %}
+
+      <div class="task-control-shell">
+        {% for line in row.operational_subtasks %}
+        <article class="assignment-card">
+          <div class="assignment-head">
+            <div>
+              <strong>{{ line.sequence_order }}. {{ line.title }}</strong>
+              <div class="task-hero-meta">
+                <span>{{ line.category }}</span>
+                <span>{{ line.planned_hours }} HH</span>
+              </div>
+            </div>
+          </div>
+          {% if line.notes %}
+          <div class="assignment-note">
+            <strong>Detalle especifico</strong>
+            <div class="muted">{{ line.notes }}</div>
+          </div>
+          {% endif %}
+          {% if not row.scope_locked %}
+          <details>
+            <summary>Editar subtarea</summary>
+            <form method="post" action="/production/weekly/{{ row.id }}/subtasks/{{ line.id }}/edit" class="form-shell">
+              <input type="hidden" name="week_start" value="{{ week_start }}">
+              <input type="hidden" name="return_to" value="/production/weekly?week_start={{ week_start }}{% if selected_project_id %}&project_id={{ selected_project_id }}{% endif %}{% if selected_task_id %}&task_id={{ selected_task_id }}{% endif %}{% if selected_user_id %}&user_id={{ selected_user_id }}{% endif %}">
+              <div class="field-grid three">
+                <label>Titulo de subtarea
+                  <input type="text" name="title" value="{{ line.title }}" required>
+                </label>
+                <label>Categoria
+                  <select name="category" required>
+                    {% for category in work_plan_entry_subtask_categories %}
+                    <option value="{{ category }}" {% if line.category == category %}selected{% endif %}>{{ category }}</option>
+                    {% endfor %}
+                  </select>
+                </label>
+                <label>HH de la subtarea
+                  <input type="number" name="planned_hours" step="0.01" min="0.01" value="{{ line.planned_hours }}" required>
+                </label>
+              </div>
+              <div class="field-grid two">
+                <label>Orden
+                  <input type="number" name="sequence_order" min="1" value="{{ line.sequence_order }}">
+                </label>
+                <label>Detalle especifico
+                  <textarea name="notes" rows="3">{{ line.notes or '' }}</textarea>
+                </label>
+              </div>
+              <div class="form-actions">
+                <button type="submit" class="button secondary">Guardar subtarea</button>
+              </div>
+            </form>
+            <form method="post" action="/production/weekly/{{ row.id }}/subtasks/{{ line.id }}/delete" class="inline-form" onsubmit="return confirm('Eliminar esta subtarea operativa?');">
+              <input type="hidden" name="week_start" value="{{ week_start }}">
+              <input type="hidden" name="return_to" value="/production/weekly?week_start={{ week_start }}{% if selected_project_id %}&project_id={{ selected_project_id }}{% endif %}{% if selected_task_id %}&task_id={{ selected_task_id }}{% endif %}{% if selected_user_id %}&user_id={{ selected_user_id }}{% endif %}">
+              <button type="submit" class="button secondary">Eliminar</button>
+            </form>
+          </details>
+          {% endif %}
+        </article>
+        {% else %}
+        <div class="context-banner">
+          <strong>Sin subtareas operativas</strong>
+          <span class="muted">Esta asignacion todavia no reparte sus HH entre procesos especificos.</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+        </article>
+
+        {% else %}
+
+        <div class="muted">Sin carga operativa para este dia.</div>
+
+        {% endfor %}
+
+      </div>
+
+    </article>
+
+    {% endfor %}
+
+  </div>
+
+</section>
+
+
+
+<section class="card weekly-support">
+  <details>
+    <summary>Ver apoyo semanal</summary>
+    <div class="weekly-support-grid">
+      <article>
+        <strong>Alertas semanales</strong>
+        <ul class="weekly-support-list">
+          {% for alert in alerts %}
+          <li>{{ alert }}</li>
+          {% else %}
+          <li>La semana no muestra alertas operativas visibles.</li>
+          {% endfor %}
+        </ul>
+      </article>
+      <article>
+        <strong>Resumen por proyecto</strong>
+        <ul class="weekly-support-list">
+          {% for row in project_rows %}
+          <li><strong>{{ row.project.name }}:</strong> {{ row.planned_hours }} HH plan / {{ row.actual_hours }} HH real / diff {{ row.diff_hours }}.</li>
+          {% else %}
+          <li>Sin carga semanal agrupada por proyecto.</li>
+          {% endfor %}
+        </ul>
+      </article>
+    </div>
+  </details>
+</section>
+
+
+<div class="docs-modal" id="weekly-add-modal" hidden aria-hidden="true">
+
+  <div class="docs-modal-card" role="dialog" aria-modal="true" aria-labelledby="weekly-add-title">
+
+    <div class="docs-modal-head">
+
+      <div>
+
+        <h3 id="weekly-add-title">Planificar semana</h3>
+
+        <p class="muted">Agrega una asignacion diaria real a partir de tarea, usuario operativo, dia y HH.</p>
+
+      </div>
+
+      <button type="button" class="button ghost" data-modal-close="weekly-add-modal">Cerrar</button>
+
+    </div>
+
+    <div class="docs-modal-body">
+
+      <form method="post" class="form-shell">
+
+        <input type="hidden" name="return_to" value="{{ return_to or '' }}">
+
+        <input type="hidden" name="week_start" value="{{ week_start }}">
+
+        <section class="form-section">
+
+          <div>
+
+            <h3>Asignacion diaria de la semana</h3>
+
+            <p class="form-hint">Habla en dia de ejecucion, usuario operativo y HH del dia. Ya no hace falta pensar en reparto abstracto.</p>
+
+          </div>
+
+          <div class="field-grid two">
+
+            <label>Dia de ejecucion
+
+              <input type="date" name="day_date" value="{{ week_start }}" required>
+
+            </label>
+
+            <label>Proyecto
+
+              <select name="project_id" data-project-select required>
+
+                {% for row in projects %}<option value="{{ row.id }}" {% if selected_project_id == row.id %}selected{% endif %}>{{ row.name }} / {{ row.client.name if row.client else '-' }}</option>{% endfor %}
+
+              </select>
+
+            </label>
+
+          </div>
+
+          <div class="field-grid three">
+
+            <label>Tarea
+
+              <select name="project_task_id" data-task-select>
+
+                <option value="">Sin tarea puntual</option>
+
+                {% for row in tasks %}<option value="{{ row.id }}" data-project-id="{{ row.project_id }}" {% if selected_task_id == row.id %}selected{% endif %}>{{ row.title }} / {{ row.project.name if row.project else '-' }}</option>{% endfor %}
+
+              </select>
+
+            </label>
+
+            <label>Subtarea operativa
+
+              <select name="project_subtask_id" data-subtask-select>
+
+                <option value="">Sin subtarea puntual</option>
+
+                {% for row in subtasks %}<option value="{{ row.id }}" data-task-id="{{ row.project_task_id }}">{{ row.sequence_order }}. {{ row.title }}</option>{% endfor %}
+
+              </select>
+
+            </label>
+
+            <label>Usuario operativo
+
+              <select name="user_id">
+
+                <option value="">Sin asignar</option>
+
+                {% for row in users %}<option value="{{ row.id }}" {% if selected_user_id == row.id %}selected{% endif %}>{{ row.username }}</option>{% endfor %}
+
+              </select>
+
+            </label>
+
+          </div>
+
+          <div class="field-grid two">
+
+            <label>HH planificadas
+
+              <input type="number" step="0.01" min="0.01" name="planned_hours" required placeholder="8">
+
+            </label>
+
+            <label>Nota operativa del dia
+
+              <textarea name="notes" rows="5" placeholder="Usa este campo para indicar que debe hacerse hoy, que revisar primero, que cambio del plan original o que criterio tecnico debe seguirse durante esta jornada."></textarea>
+              <small class="muted">Usa este campo para indicar que debe hacerse hoy, que revisar primero, que cambio del plan original o que criterio tecnico debe seguirse durante esta jornada.</small>
+
+            </label>
+
+          </div>
+
+        </section>
+
+        <div class="form-actions">
+
+          <button type="button" class="button secondary" data-modal-close="weekly-add-modal">Cancelar</button>
+
+          <button type="submit">Guardar asignacion</button>
+
+        </div>
+
+      </form>
+
+    </div>
+
+  </div>
+
+</div>
+
+
+
+<script>
+
+document.addEventListener("DOMContentLoaded", function () {
+
+  function openModal(modal) {
+
+    modal.hidden = false;
+
+    modal.setAttribute("aria-hidden", "false");
+
+    document.body.classList.add("modal-open");
+
+  }
+
+
+
+  function closeModal(modal) {
+
+    modal.hidden = true;
+
+    modal.setAttribute("aria-hidden", "true");
+
+    if (!document.querySelector('.docs-modal:not([hidden])')) {
+
+      document.body.classList.remove("modal-open");
+
+    }
+
+  }
+
+
+
+  document.querySelectorAll('[data-modal-open]').forEach(function (trigger) {
+
+    trigger.addEventListener('click', function () {
+
+      const modal = document.getElementById(trigger.getAttribute('data-modal-open'));
+
+      if (modal) {
+
+        const dayInput = modal.querySelector('input[name="day_date"]');
+
+        if (dayInput && trigger.dataset.planDate) {
+
+          dayInput.value = trigger.dataset.planDate;
+
+        }
+
+        openModal(modal);
+
+      }
+
+    });
+
+  });
+
+
+
+  document.querySelectorAll('[data-modal-close]').forEach(function (trigger) {
+
+    trigger.addEventListener('click', function () {
+
+      const modal = document.getElementById(trigger.getAttribute('data-modal-close'));
+
+      if (modal) {
+
+        closeModal(modal);
+
+      }
+
+    });
+
+  });
+
+
+
+  document.querySelectorAll('.docs-modal').forEach(function (modal) {
+
+    modal.addEventListener('click', function (event) {
+
+      if (event.target === modal) {
+
+        closeModal(modal);
+
+      }
+
+    });
+
+  });
+
+
+
+  document.addEventListener('keydown', function (event) {
+
+    if (event.key !== 'Escape') return;
+
+    document.querySelectorAll('.docs-modal:not([hidden])').forEach(function (modal) {
+
+      closeModal(modal);
+
+    });
+
+  });
+
+
+
+  const projectSelect = document.querySelector('#weekly-add-modal [data-project-select]');
+
+  const taskSelect = document.querySelector('#weekly-add-modal [data-task-select]');
+  const addSubtaskSelect = document.querySelector('#weekly-add-modal [data-subtask-select]');
+
+  if (projectSelect && taskSelect) {
+
+    const options = Array.from(taskSelect.querySelectorAll('option[data-project-id]'));
+
+    function syncTasks() {
+
+      const projectId = projectSelect.value;
+
+      options.forEach((option) => {
+
+        const match = !projectId || option.dataset.projectId === projectId;
+
+        option.hidden = !match;
+
+        option.disabled = !match;
+
+      });
+
+      const selected = taskSelect.options[taskSelect.selectedIndex];
+
+      if (selected && selected.hidden) taskSelect.value = '';
+      syncSubtasks(taskSelect, addSubtaskSelect);
+
+    }
+
+    projectSelect.addEventListener('change', syncTasks);
+    taskSelect.addEventListener('change', function () {
+      syncSubtasks(taskSelect, addSubtaskSelect);
+    });
+
+    syncTasks();
+  }
+
+  function syncSubtasks(taskSelectElement, subtaskSelectElement) {
+    if (!taskSelectElement || !subtaskSelectElement) return;
+    const taskId = taskSelectElement.value;
+    const subtaskOptions = Array.from(subtaskSelectElement.querySelectorAll('option[data-task-id]'));
+    subtaskOptions.forEach((option) => {
+      const match = !!taskId && option.dataset.taskId === taskId;
+      option.hidden = !match;
+      option.disabled = !match;
+    });
+    const selected = subtaskSelectElement.options[subtaskSelectElement.selectedIndex];
+    if (selected && selected.dataset.taskId && selected.hidden) {
+      subtaskSelectElement.value = '';
+    }
+    if (!taskId) {
+      subtaskSelectElement.value = '';
+    }
+  }
+
+  document.querySelectorAll('form').forEach(function (form) {
+    const formTaskSelect = form.querySelector('[data-task-select]');
+    const formSubtaskSelect = form.querySelector('[data-subtask-select]');
+    if (!formTaskSelect || !formSubtaskSelect) return;
+    formTaskSelect.addEventListener('change', function () {
+      syncSubtasks(formTaskSelect, formSubtaskSelect);
+    });
+    syncSubtasks(formTaskSelect, formSubtaskSelect);
+  });
+
+});
+
+</script>
+
+{% endblock %}
+

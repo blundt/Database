@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="card narrow">
+  <form method="post" class="form-shell">
+    <div class="context-banner">
+      <strong>{{ item.name if item else 'Nuevo activo mantenible' }}</strong>
+      <span class="muted">Registra equipos, infraestructura o instalaciones sin salir del modulo de mantenimiento.</span>
+    </div>
+
+    <section class="form-section">
+      <div><h3>Datos base</h3></div>
+      <div class="field-grid two">
+        <label>Codigo
+          <input type="text" name="code" value="{{ item.code if item else '' }}" maxlength="80" placeholder="Ej: EQ-001 / INF-TEJADO-01">
+        </label>
+        <label>Nombre
+          <input type="text" name="name" value="{{ item.name if item else '' }}" required maxlength="255" placeholder="Ej: Compresor principal / Tejado galpon norte">
+        </label>
+      </div>
+      <div class="field-grid two">
+        <label>Tipo de activo
+          <select name="asset_type">
+            {% set current_asset_type = item.asset_type if item else 'equipment' %}
+            {% for value in asset_types %}
+            <option value="{{ value }}" {% if value == current_asset_type %}selected{% endif %}>{{ status_label(value) }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Estrategia de mantenimiento
+          <select name="maintenance_strategy">
+            {% set current_strategy = item.maintenance_strategy if item else 'date' %}
+            {% for value in maintenance_strategies %}
+            <option value="{{ value }}" {% if value == current_strategy %}selected{% endif %}>{{ status_label(value) }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      <div class="field-grid two">
+        <label>Categoria
+          <input type="text" name="category" value="{{ item.category if item else '' }}" maxlength="120" placeholder="Ej: Bombeo, cubierta, limpieza, cierre perimetral">
+        </label>
+        <label>Ubicacion
+          <input type="text" name="location" value="{{ item.location if item else '' }}" maxlength="255" placeholder="Ej: Patio central / Galpon norte / Acceso principal">
+        </label>
+      </div>
+      <div class="field-grid three">
+        <label>Marca
+          <input type="text" name="brand" value="{{ item.brand if item else '' }}" maxlength="120">
+        </label>
+        <label>Modelo
+          <input type="text" name="model" value="{{ item.model if item else '' }}" maxlength="120">
+        </label>
+        <label>Serie
+          <input type="text" name="serial_no" value="{{ item.serial_no if item else '' }}" maxlength="120">
+        </label>
+      </div>
+      <label class="checkbox-row">
+        <input type="checkbox" name="uses_hourmeter" {% if item and item.uses_hourmeter %}checked{% endif %}>
+        <span>Este activo usa horometro</span>
+      </label>
+      {% if item and item.current_hourmeter is not none %}
+      <p class="muted">Horometro actual: {{ item.current_hourmeter }} h. Las lecturas se actualizan solo desde su formulario dedicado.</p>
+      {% endif %}
+      <label>Notas
+        <textarea name="notes" placeholder="Contexto operativo, alcance de mantencion o identificacion adicional">{{ item.notes if item else '' }}</textarea>
+      </label>
+    </section>
+
+    <div class="form-actions">
+      <a class="button secondary" href="{% if item and item.id %}/maintenance/equipment/{{ item.id }}{% else %}/maintenance/equipment{% endif %}">Cancelar</a>
+      <button type="submit">Guardar</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

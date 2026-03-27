@@ -1,0 +1,21 @@
+﻿{% extends 'base.html' %}
+{% block title %}Login | CONAVRE DB{% endblock %}
+{% block content %}
+<section class="stack-md">
+  <div>
+    <p class="eyebrow">Acceso interno</p>
+    <h2>Ingresar a CONAVRE DB</h2>
+    <p class="muted page-subtitle">Usa tu cuenta operativa para entrar al panel y continuar con tus tareas del dia.</p>
+  </div>
+  <div class="note-box">
+    <strong>Acceso de trabajo</strong>
+    <p class="muted">Este acceso es solo para personal autorizado de Astillero CONAVRE.</p>
+  </div>
+  <form method="post" action="/login" class="form-grid single">
+    <label>Usuario de acceso<input type="text" name="username" autocomplete="username" required autofocus></label>
+    <label>Clave<input type="password" name="password" autocomplete="current-password" required></label>
+    <button type="submit">Ingresar al sistema</button>
+  </form>
+  <p class="form-hint">Usuario dev inicial: <strong>admin</strong> / <strong>admin123</strong></p>
+</section>
+{% endblock %}

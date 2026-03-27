@@ -1,0 +1,146 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h2>{{ item.title }}</h2>
+    <p class="muted">{{ item.project.name if item.project else 'Sin proyecto' }}</p>
+  </div>
+  <div class="actions">
+    <a class="back-link" href="/docs{% if item.project_id %}?project_id={{ item.project_id }}{% endif %}">Volver a Docs</a>
+    {% if item.project_id %}<a class="button secondary" href="/projects/{{ item.project_id }}">Ir al proyecto</a>{% endif %}
+    <a class="button secondary" href="/docs/{{ item.id }}/preview">Previsualizar</a>
+    <button type="button" class="button secondary" data-modal-open="docs-edit-modal-detail">Editar</button>
+    <form method="post" action="/docs/{{ item.id }}/delete" class="inline-form" data-confirm="Enviar este documento a la papelera?">
+      <input type="hidden" name="return_to" value="/docs">
+      <button type="submit" class="danger">Eliminar</button>
+    </form>
+    <a class="button" href="/docs/{{ item.id }}/download">Descargar {{ format_labels.get(item.file_format, item.file_format|upper) }}</a>
+  </div>
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <h3>Clasificacion</h3>
+    <div class="info-grid">
+      <div class="info-pair"><span class="detail-label">Familia</span><strong class="detail-value">{{ family_labels.get(item.family, item.family) }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Tipo</span><strong class="detail-value">{{ doc_type_labels.get(item.doc_type, item.doc_type) }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Estado</span><strong class="detail-value">{{ status_labels.get(item.status, item.status) }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Uso</span><strong class="detail-value">{{ usage_labels.get(item.usage, item.usage) }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Visible en taller</span><strong class="detail-value">{{ 'Si' if item.visible_in_workshop else 'No' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Formato</span><strong class="detail-value">{{ format_labels.get(item.file_format, item.file_format|upper) }}</strong></div>
+    </div>
+  </article>
+  <article class="card">
+    <h3>Archivo</h3>
+    <div class="info-grid">
+      <div class="info-pair"><span class="detail-label">Nombre original</span><strong class="detail-value">{{ item.original_filename }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Tamano</span><strong class="detail-value">{{ item.size_bytes }} bytes</strong></div>
+      <div class="info-pair"><span class="detail-label">Cargado por</span><strong class="detail-value">{{ item.uploaded_by_user.username if item.uploaded_by_user else '-' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Fecha</span><strong class="detail-value">{{ item.created_at.strftime('%Y-%m-%d %H:%M') if item.created_at else '-' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Proyecto</span><strong class="detail-value">{{ item.project.name if item.project else 'Sin proyecto' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Legacy</span><strong class="detail-value">{{ 'Si' if not item.project_id else 'No' }}</strong></div>
+    </div>
+  </article>
+</section>
+
+<section class="card">
+  <h3>Descripcion</h3>
+  <p>{{ item.description or 'Sin descripcion.' }}</p>
+</section>
+
+
+<div class="docs-modal" id="docs-edit-modal-detail" hidden aria-hidden="true">
+  <div class="docs-modal-card docs-modal-card--narrow" role="dialog" aria-modal="true" aria-labelledby="docs-edit-detail-title">
+    <div class="docs-modal-head">
+      <div>
+        <h3 id="docs-edit-detail-title">Editar documento</h3>
+        <p class="muted">Actualiza metadata basica sin cambiar archivo, proyecto ni formato.</p>
+      </div>
+      <button type="button" class="button ghost" data-modal-close="docs-edit-modal-detail">Cerrar</button>
+    </div>
+    <div class="docs-modal-body">
+      <form method="post" action="/docs/{{ item.id }}/edit" class="form-grid single">
+        <input type="hidden" name="return_to" value="/docs/{{ item.id }}">
+        <label>Titulo
+          <input type="text" name="title" value="{{ item.title }}" required>
+        </label>
+        <label>Descripcion
+          <textarea name="description">{{ item.description or '' }}</textarea>
+        </label>
+        <label>Estado
+          <select name="status" required>
+            {% for value in status_labels.keys() %}
+            <option value="{{ value }}" {% if item.status == value %}selected{% endif %}>{{ status_labels.get(value, value) }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Uso previsto
+          <select name="usage" required>
+            {% for value in usage_labels.keys() %}
+            <option value="{{ value }}" {% if item.usage == value %}selected{% endif %}>{{ usage_labels.get(value, value) }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="checkbox-inline"><input type="checkbox" name="visible_in_workshop" {% if item.visible_in_workshop %}checked{% endif %}> Visible en taller</label>
+        <div class="form-actions">
+          <button type="submit">Guardar cambios</button>
+          <button type="button" class="button secondary" data-modal-close="docs-edit-modal-detail">Cancelar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    function openModal(modal) {
+      modal.hidden = false;
+      modal.setAttribute('aria-hidden', 'false');
+      document.body.classList.add('modal-open');
+    }
+
+    function closeModal(modal) {
+      modal.hidden = true;
+      modal.setAttribute('aria-hidden', 'true');
+      if (!document.querySelector('.docs-modal:not([hidden])')) {
+        document.body.classList.remove('modal-open');
+      }
+    }
+
+    document.querySelectorAll('[data-modal-open]').forEach(function (trigger) {
+      trigger.addEventListener('click', function () {
+        const modal = document.getElementById(trigger.getAttribute('data-modal-open'));
+        if (modal) {
+          openModal(modal);
+        }
+      });
+    });
+
+    document.querySelectorAll('[data-modal-close]').forEach(function (trigger) {
+      trigger.addEventListener('click', function () {
+        const modal = document.getElementById(trigger.getAttribute('data-modal-close'));
+        if (modal) {
+          closeModal(modal);
+        }
+      });
+    });
+
+    document.querySelectorAll('.docs-modal').forEach(function (modal) {
+      modal.addEventListener('click', function (event) {
+        if (event.target === modal) {
+          closeModal(modal);
+        }
+      });
+    });
+
+    document.addEventListener('keydown', function (event) {
+      if (event.key !== 'Escape') {
+        return;
+      }
+      document.querySelectorAll('.docs-modal:not([hidden])').forEach(function (modal) {
+        closeModal(modal);
+      });
+    });
+  })();
+</script>
+{% endblock %}

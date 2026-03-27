@@ -1,0 +1,5 @@
+﻿{% extends 'base.html' %}
+{% block content %}
+<section class="page-head"><div><h2>Clientes</h2></div><a class="button" href="/clients/new">Nuevo cliente</a></section>
+<section class="card"><table><thead><tr><th>Nombre</th><th>Contacto</th><th>Activo</th><th>Acciones</th></tr></thead><tbody>{% for row in items %}<tr><td>{{ row.name }}</td><td>{{ row.contact_name }}<br><span class="muted">{{ row.email }}</span></td><td>{{ 'Si' if row.is_active else 'No' }}</td><td class="actions"><a href="/clients/{{ row.id }}/edit">Editar</a><form method="post" action="/clients/{{ row.id }}/toggle" class="inline-form"><button type="submit">Toggle</button></form></td></tr>{% else %}<tr><td colspan="4">Sin clientes.</td></tr>{% endfor %}</tbody></table></section>
+{% endblock %}

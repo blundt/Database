@@ -1,0 +1,164 @@
+﻿{% extends 'base.html' %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Asistencia</p>
+    <h2>Kiosk de marcacion</h2>
+    <p class="muted">Identificate, elige entrada o salida y revisa el mensaje final. El resto del seguimiento queda abajo como apoyo.</p>
+  </div>
+  <div class="actions">
+    {% if current_user and has_permission(current_user, 'attendance.manage') %}
+    <a class="back-link" href="/attendance">Volver a asistencia</a>
+    {% endif %}
+    <a class="back-link" href="/attendance/kiosk">Actualizar kiosk</a>
+  </div>
+</section>
+
+<section class="card kiosk-shell">
+  <div class="card-head">
+    <div>
+      <h3>Marca tu entrada o salida</h3>
+      <p class="muted">Esta es la tarea principal del kiosk. Completa los datos, toca el boton correcto y espera el mensaje de confirmacion o bloqueo.</p>
+    </div>
+    <span class="badge">Tarea unica</span>
+  </div>
+  <form method="post" action="/attendance/kiosk/punch" class="form-shell">
+    <div class="context-banner">
+      <strong>Fecha operativa {{ today }}</strong>
+      <span class="muted">Marca una sola vez por accion. Si ya registraste la entrada, el siguiente paso esperado es la salida.</span>
+    </div>
+
+    <section class="form-section">
+      <div>
+        <h3>1. Identificate</h3>
+        <p class="form-hint">Usa tu usuario y tu clave personales.</p>
+      </div>
+      <div class="field-grid two">
+        <label>Usuario
+          <input type="text" name="username" required autofocus autocomplete="username" placeholder="Tu usuario">
+          <span class="form-hint">Escribe el mismo usuario que usas para ingresar.</span>
+        </label>
+        <label>Clave
+          <input type="password" name="password" required autocomplete="current-password" placeholder="Tu clave">
+          <span class="form-hint">Si el sistema pide cambio de clave, primero hazlo en la aplicacion.</span>
+        </label>
+      </div>
+    </section>
+
+    <section class="form-section">
+      <div>
+        <h3>2. Revisa el contexto</h3>
+        <p class="form-hint">La terminal ayuda a rastrear desde donde se marco. La nota es opcional.</p>
+      </div>
+      <div class="field-grid two">
+        <label>Terminal o dispositivo
+          <input type="text" name="device_label" value="KIOSK-01" placeholder="KIOSK-01">
+          <span class="form-hint">Dejalo igual si este equipo siempre es el mismo kiosk.</span>
+        </label>
+        <label>Nota opcional
+          <textarea name="note" placeholder="Solo si necesitas dejar una aclaracion breve"></textarea>
+          <span class="form-hint">Usala solo cuando ayude a entender la marcacion.</span>
+        </label>
+      </div>
+    </section>
+
+    <section class="form-section">
+      <div>
+        <h3>3. Toca el boton correcto</h3>
+        <p class="form-hint">Entrada al comenzar. Salida al retirarte.</p>
+      </div>
+      <div class="kiosk-actions">
+        <button type="submit" name="event_type" value="IN">Marcar entrada ahora</button>
+        <button type="submit" name="event_type" value="OUT">Marcar salida ahora</button>
+      </div>
+    </section>
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h3>Antes de tocar el boton</h3>
+      <p class="muted">Ayuda minima para usuarios no tecnicos.</p>
+    </div>
+    <span class="badge">Rapido</span>
+  </div>
+  <ol class="helper-list">
+    <li>Escribe tu usuario y tu clave personales.</li>
+    <li>Confirma si vas a marcar entrada o salida.</li>
+    <li>Lee el mensaje final para saber si quedo registrado o si hace falta revisar algo.</li>
+  </ol>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h3>Seguimiento del kiosk</h3>
+      <p class="muted">Esta informacion ayuda a supervisar la terminal y los bloqueos, pero queda en segundo plano frente a la marcacion.</p>
+    </div>
+    <span class="badge">Secundario</span>
+  </div>
+  <section class="stats-grid">
+    <article class="stat-card"><span>Entradas validas hoy</span><strong>{{ kiosk_summary.today_in }}</strong></article>
+    <article class="stat-card"><span>Salidas validas hoy</span><strong>{{ kiosk_summary.today_out }}</strong></article>
+    <article class="stat-card"><span>Marcaciones por kiosk</span><strong>{{ kiosk_summary.today_kiosk }}</strong></article>
+    <article class="stat-card"><span>Anuladas hoy</span><strong>{{ kiosk_summary.today_voided }}</strong></article>
+  </section>
+
+  <section class="grid two">
+    <article class="card">
+      <div class="card-head">
+        <div>
+          <h3>Ultimas marcaciones por kiosk hoy</h3>
+          <p class="muted">Confirma rapido que la terminal esta registrando movimiento.</p>
+        </div>
+        <span class="badge">Hoy</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Hora</th><th>Usuario</th><th>Evento</th><th>Terminal</th></tr></thead>
+          <tbody>
+            {% for row in recent_kiosk_events %}
+            <tr>
+              <td>{{ row.ts.strftime('%H:%M') }}</td>
+              <td>{{ row.user.username }}</td>
+              <td>{{ 'Entrada' if row.event_type == 'IN' else 'Salida' }}</td>
+              <td>{{ row.device_label or '-' }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4">Todavia no hay marcaciones por kiosk hoy.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="card-head">
+        <div>
+          <h3>Actividad reciente y bloqueos</h3>
+          <p class="muted">Muestra rechazos por clave, cambio obligatorio o intento de repetir la misma accion.</p>
+        </div>
+        <span class="badge">Seguimiento</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Hora</th><th>Usuario</th><th>Mensaje</th><th>Terminal</th></tr></thead>
+          <tbody>
+            {% for row in recent_kiosk_activity %}
+            <tr>
+              <td>{{ row.time }}</td>
+              <td>{{ row.user_label }}</td>
+              <td>{{ row.message }}</td>
+              <td>{{ row.device_label }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4">No hay actividad reciente para mostrar.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </article>
+  </section>
+</section>
+{% endblock %}

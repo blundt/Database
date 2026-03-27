@@ -1,0 +1,542 @@
+{% extends 'kiosk/base.html' %}
+{% block title %}Mi Kiosk | {{ kiosk_user.username }}{% endblock %}
+{% block kiosk_flash_stack %}{% endblock %}
+{% block content %}
+<section class="kiosk-topbar">
+  <div class="kiosk-brand">
+    <span class="eyebrow">Mi jornada</span>
+    <h1>{{ kiosk_user.username }}</h1>
+    <p>{{ active_date }}</p>
+  </div>
+  <div class="kiosk-topbar-center">
+    {% if flashes %}
+    <section class="flash-stack kiosk-topbar-flashes" aria-live="polite">
+      {% for flash in flashes %}
+      <div class="flash {{ flash.category|default('info') }}">{{ flash.message }}</div>
+      {% endfor %}
+    </section>
+    {% endif %}
+  </div>
+  <div class="kiosk-actions">
+    <div class="kiosk-clock" id="clock">{{ current_time_label }}</div>
+    <form method="post" action="/kiosk/logout" id="manual-logout-form">
+      <input type="hidden" name="reason" value="manual">
+      <button type="submit" class="kiosk-button danger">Salir del kiosk</button>
+    </form>
+  </div>
+</section>
+
+{% if undo_out_state.show_banner %}
+<section class="kiosk-undo-banner{% if not undo_out_state.can_undo %} is-expired{% endif %}" id="undo-banner" data-seconds-left="{{ undo_out_state.seconds_left }}">
+  <div class="kiosk-brand">
+    <span class="eyebrow">Salida registrada</span>
+    <strong>{{ undo_out_state.message }}</strong>
+    <span class="kiosk-meta" id="undo-status-text">{% if undo_out_state.can_undo %}Disponible por {{ undo_out_state.seconds_left }} s.{% else %}Ya no se puede deshacer desde kiosk.{% endif %}</span>
+  </div>
+  <form method="post" action="/kiosk/me/attendance/undo-out" id="undo-out-form">
+    <input type="hidden" name="active_date" value="{{ active_date }}">
+    <input type="hidden" name="event_id" value="{{ undo_out_state.event_id }}">
+    <button type="submit" class="kiosk-button secondary" id="undo-out-button" {% if not undo_out_state.can_undo %}disabled aria-disabled="true"{% endif %}>Deshacer</button>
+  </form>
+</section>
+{% endif %}
+
+{% set primary_row = today_rows|first %}
+<section class="kiosk-home-grid">
+  <article class="kiosk-card hero">
+    <div class="kiosk-brand">
+      <span class="eyebrow">Asistencia</span>
+      <h3>Marcar ahora</h3>
+      <p>{{ attendance_state.current_state_label }}</p>
+    </div>
+    <div class="kiosk-state-strip">
+      <strong>Estado: {{ attendance_state.current_state_label }}</strong>
+      <span class="kiosk-meta">{{ attendance_state.expected_next_action_text }}</span>
+    </div>
+    <form method="post" action="/kiosk/me/attendance" id="attendance-form">
+      <input type="hidden" name="active_date" value="{{ active_date }}">
+      <div class="kiosk-attendance-pairs">
+        {% for group in kiosk_attendance_groups %}
+        <article class="kiosk-attendance-pair {{ group.tone }}">
+          <span class="kiosk-attendance-pair-label">{{ group.label }}</span>
+          <div class="kiosk-attendance-stack">
+            {% for action in group.actions %}
+            <button
+              {% if action.value == 'OUT' and action.is_enabled %}type="button" data-out-button="true"{% else %}type="submit"{% endif %}
+              {% if action.value != 'OUT' or not action.is_enabled %}name="event_type" value="{{ action.value }}"{% endif %}
+              class="kiosk-attendance-button pair-{{ group.tone }} {{ action.position }}{% if not action.is_enabled %} is-disabled{% endif %}{% if action.value == 'OUT' and action.is_enabled %} requires-confirmation{% endif %}"
+              {% if action.value == 'OUT' and action.is_enabled %}data-event-type="OUT"{% endif %}
+              {% if not action.is_enabled %}disabled aria-disabled="true"{% endif %}>
+              <span>{{ action.label }}</span>
+              <small>{{ action.hint }}</small>
+            </button>
+            {% endfor %}
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    </form>
+    <form method="post" action="/kiosk/me/attendance" id="confirm-out-form" hidden>
+      <input type="hidden" name="active_date" value="{{ active_date }}">
+      <input type="hidden" name="event_type" value="OUT">
+    </form>
+  </article>
+  <article class="kiosk-card subtle kiosk-day-context">
+    <div class="kiosk-brand">
+      <span class="eyebrow">Trabajo del dia</span>
+      <h3>Resumen operativo</h3>
+    </div>
+    {% if primary_row %}
+    <div class="kiosk-day-identity">
+      <strong>{{ primary_row.entry.project_task.title if primary_row.entry.project_task else 'Asignacion sin tarea puntual' }}</strong>
+      <div class="kiosk-task-line">
+        <span>{{ primary_row.entry.project.name if primary_row.entry.project else '-' }}</span>
+        <span>{{ primary_row.planned_hours }} HH</span>
+        <span>{{ primary_row.state_label }}</span>
+      </div>
+    </div>
+    <div class="kiosk-day-summary-grid">
+      <div class="kiosk-day-summary-item">
+        <span class="eyebrow">Proyecto</span>
+        <strong>{{ primary_row.entry.project.name if primary_row.entry.project else '-' }}</strong>
+      </div>
+      <div class="kiosk-day-summary-item">
+        <span class="eyebrow">Tarea macro</span>
+        <strong>{{ primary_row.entry.project_task.title if primary_row.entry.project_task else 'Sin tarea puntual' }}</strong>
+      </div>
+      <div class="kiosk-day-summary-item">
+        <span class="eyebrow">Subtarea</span>
+        <strong>
+          {% if primary_row.operational_subtask_count == 1 %}
+          {{ primary_row.operational_subtask_preview[0].title }}
+          {% elif primary_row.operational_subtask_count > 1 %}
+          {{ primary_row.operational_subtask_count }} subtareas operativas
+          {% elif primary_row.entry.project_subtask %}
+          {{ primary_row.entry.project_subtask.title }}
+          {% else %}
+          Sin subtareas detalladas
+          {% endif %}
+        </strong>
+      </div>
+      <div class="kiosk-day-summary-item">
+        <span class="eyebrow">HH asignadas</span>
+        <strong>
+          {% if primary_row.operational_subtask_count > 0 %}
+          {{ primary_row.operational_subtask_hours }} de {{ primary_row.planned_hours }} HH
+          {% else %}
+          {{ primary_row.planned_hours }} HH
+          {% endif %}
+        </strong>
+      </div>
+    </div>
+    <section class="kiosk-day-note-block primary compact">
+      <span class="eyebrow">Nota operativa resumida</span>
+      <p class="kiosk-note-clamp">{{ primary_row.entry.notes or 'Sin nota operativa cargada para hoy.' }}</p>
+    </section>
+    <button type="button" class="kiosk-button secondary kiosk-detail-trigger" id="open-detail-modal">Ver detalle operativo</button>
+    {% else %}
+    <section class="kiosk-day-note-block primary empty">
+      <span class="eyebrow">Trabajo del dia</span>
+      <p>No hay asignacion diaria visible para este usuario.</p>
+    </section>
+    {% endif %}
+  </article>
+</section>
+<section class="kiosk-card" id="today">
+  <div class="kiosk-brand">
+    <span class="eyebrow">Mis tareas de hoy</span>
+    <h3>Hoy</h3>
+  </div>
+  <div class="kiosk-list">
+    {% for row in today_rows %}
+    <article class="kiosk-task">
+      <strong>{{ row.entry.project_task.title if row.entry.project_task else 'Asignacion sin tarea puntual' }}</strong>
+      <div class="kiosk-task-line">
+        <span>{{ row.entry.project.name if row.entry.project else '-' }}</span>
+        <span>Plan {{ row.planned_hours }} HH</span>
+        <span>Aprobado {{ row.approved_hours }} HH</span>
+        <span>{{ row.state_label }}</span>
+      </div>
+    </article>
+    {% else %}
+    <article class="kiosk-task">
+      <strong>Sin tareas de hoy</strong>
+      <span class="kiosk-meta">No hay carga diaria visible para este usuario.</span>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+<section class="kiosk-card" id="week">
+  <div class="kiosk-brand">
+    <span class="eyebrow">Mi semana</span>
+    <h3>Semana operativa</h3>
+  </div>
+  <div class="kiosk-week-grid">
+    {% for day in week_days %}
+    <article class="kiosk-week-day {% if day.is_active %}is-active{% endif %}">
+      <strong class="kiosk-week-day-label">{{ day.weekday_label }}</strong>
+      <span class="kiosk-meta">{{ day.date_label }}{% if day.is_active %} / Hoy{% endif %}</span>
+      <span class="kiosk-meta">{{ day.assignment_count }} tareas</span>
+      <span class="kiosk-meta">{{ day.status_label }}</span>
+      {% for row in day.rows[:2] %}
+      <span>{{ row.entry.project_task.title if row.entry.project_task else 'Sin tarea puntual' }}</span>
+      {% else %}
+      <span class="kiosk-meta">Sin carga</span>
+      {% endfor %}
+    </article>
+    {% endfor %}
+  </div>
+</section>
+<section class="kiosk-card" id="docs">
+  <div class="kiosk-brand">
+    <span class="eyebrow">Planos</span>
+    <h3>Documentos permitidos</h3>
+  </div>
+  <div class="kiosk-docs-grid">
+    {% for item in kiosk_docs %}
+    <button
+      type="button"
+      class="kiosk-doc kiosk-doc-button"
+      data-doc-button="true"
+      data-doc-title="{{ item.title }}"
+      data-doc-project="{{ item.project.name if item.project else 'General' }}"
+      data-doc-filename="{{ item.original_filename }}"
+      data-doc-content-type="{{ item.content_type }}"
+      data-doc-url="/kiosk/docs/{{ item.id }}/file?active_date={{ active_date }}">
+      <strong>{{ item.title }}</strong>
+      <span class="kiosk-meta">{{ item.project.name if item.project else 'General' }}</span>
+      <span class="kiosk-meta">{{ item.original_filename }}</span>
+    </button>
+    {% else %}
+    <article class="kiosk-doc">
+      <strong>Sin planos visibles</strong>
+      <span class="kiosk-meta">Queda listo para usar documentos con uso taller y visibilidad en workshop.</span>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+<section class="kiosk-card">
+  <div class="kiosk-brand">
+    <span class="eyebrow">Ultimos eventos</span>
+    <h3>Actividad de hoy</h3>
+  </div>
+  <div class="kiosk-events">
+    {% for event in recent_attendance_events %}
+    <article class="kiosk-event">
+      <strong>{{ kiosk_event_labels.get(event.event_type, event.event_type) }}</strong>
+      <span class="kiosk-meta">{{ event.ts.strftime('%H:%M') }}</span>
+    </article>
+    {% else %}
+    <article class="kiosk-event">
+      <strong>Sin eventos todavia</strong>
+      <span class="kiosk-meta">Marca tu primera accion desde arriba.</span>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+<form method="post" action="/kiosk/logout" id="idle-logout-form" hidden>
+  <input type="hidden" name="reason" value="inactive">
+</form>
+
+<div class="kiosk-modal-backdrop" id="out-confirmation-modal" hidden>
+  <div class="kiosk-modal" role="dialog" aria-modal="true" aria-labelledby="out-confirmation-title">
+    <div class="kiosk-brand">
+      <span class="eyebrow">Confirmar salida</span>
+      <h3 id="out-confirmation-title">Finalizar turno</h3>
+      <p>Esta accion finaliza el turno. Despues no podras seguir marcando desde Kiosk sin intervencion administrativa.</p>
+    </div>
+    <div class="kiosk-modal-actions">
+      <button type="button" class="kiosk-button secondary" id="cancel-out-button">Cancelar</button>
+      <button type="button" class="kiosk-button danger" id="confirm-out-button">Confirmar salida</button>
+    </div>
+  </div>
+</div>
+
+{% if primary_row %}
+<div class="kiosk-modal-backdrop" id="detail-modal" hidden>
+  <div class="kiosk-modal kiosk-detail-modal" role="dialog" aria-modal="true" aria-labelledby="detail-modal-title">
+    <div class="kiosk-doc-modal-header">
+      <div class="kiosk-brand">
+        <span class="eyebrow">Detalle operativo</span>
+        <h3 id="detail-modal-title">{{ primary_row.entry.project_task.title if primary_row.entry.project_task else 'Asignacion del dia' }}</h3>
+        <p>{{ primary_row.entry.project.name if primary_row.entry.project else '-' }} / {{ primary_row.planned_hours }} HH / {{ primary_row.state_label }}</p>
+      </div>
+      <button type="button" class="kiosk-button secondary" id="close-detail-modal-top">Cerrar</button>
+    </div>
+    <div class="kiosk-detail-modal-body">
+      <section class="kiosk-day-note-block primary">
+        <span class="eyebrow">Nota operativa del dia</span>
+        <p>{{ primary_row.entry.notes or 'Sin nota operativa cargada para hoy.' }}</p>
+      </section>
+      <section class="kiosk-detail-subtasks">
+        <div class="kiosk-brand">
+          <span class="eyebrow">Subtareas</span>
+          <h4>Detalle del reparto</h4>
+        </div>
+        <div class="kiosk-detail-subtask-list">
+          {% for line in primary_row.entry.operational_subtasks %}
+          <article class="kiosk-detail-subtask">
+            <strong>{{ line.title }}</strong>
+            <div class="kiosk-task-line">
+              <span>{{ line.category }}</span>
+              <span>{{ line.planned_hours }} HH</span>
+            </div>
+          </article>
+          {% else %}
+          <article class="kiosk-detail-subtask empty">
+            <strong>Sin subtareas operativas</strong>
+            <div class="kiosk-task-line">
+              {% if primary_row.entry.project_subtask %}
+              <span>Referencia macro: {{ primary_row.entry.project_subtask.title }}</span>
+              {% else %}
+              <span>No hay reparto por subtareas para esta asignacion.</span>
+              {% endif %}
+            </div>
+          </article>
+          {% endfor %}
+        </div>
+      </section>
+      {% if primary_row.operational_comment %}
+      <section class="kiosk-day-note-block secondary">
+        <span class="eyebrow">Novedad operativa</span>
+        <p>{{ primary_row.operational_comment.comment }}</p>
+      </section>
+      {% endif %}
+    </div>
+    <div class="kiosk-modal-actions kiosk-doc-modal-actions">
+      <button type="button" class="kiosk-button secondary" id="close-detail-modal-bottom">Cerrar</button>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="kiosk-modal-backdrop" id="docs-modal" hidden>
+  <div class="kiosk-modal kiosk-doc-modal" role="dialog" aria-modal="true" aria-labelledby="docs-modal-title">
+    <div class="kiosk-doc-modal-header">
+      <div class="kiosk-brand">
+        <span class="eyebrow">Plano</span>
+        <h3 id="docs-modal-title">Vista de plano</h3>
+        <p id="docs-modal-meta">Documento kiosk</p>
+      </div>
+      <button type="button" class="kiosk-button secondary" id="close-docs-modal-top">Cerrar</button>
+    </div>
+    <div class="kiosk-doc-modal-body" id="docs-modal-body">
+      <iframe id="docs-modal-frame" class="kiosk-doc-frame" title="Vista de plano" hidden></iframe>
+      <img id="docs-modal-image" class="kiosk-doc-image" alt="Vista de plano" hidden>
+      <div class="kiosk-doc-fallback" id="docs-modal-fallback" hidden>
+        <strong>Vista previa no disponible en kiosk.</strong>
+        <span class="kiosk-meta">Este archivo no se puede embeber limpiamente en esta pantalla.</span>
+        <a class="kiosk-button secondary" id="docs-modal-open-link" href="#" target="_blank" rel="noopener noreferrer">Abrir archivo en otra pestana</a>
+      </div>
+    </div>
+    <div class="kiosk-modal-actions kiosk-doc-modal-actions">
+      <button type="button" class="kiosk-button secondary" id="close-docs-modal-bottom">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const clock = document.getElementById('clock');
+  const syncClock = () => {
+    const now = new Date();
+    if (clock) {
+      clock.textContent = now.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
+    }
+  };
+  syncClock();
+  window.setInterval(syncClock, 1000);
+
+  const outModal = document.getElementById('out-confirmation-modal');
+  const docsModal = document.getElementById('docs-modal');
+  const detailModal = document.getElementById('detail-modal');
+  const confirmOutForm = document.getElementById('confirm-out-form');
+  const confirmOutButton = document.getElementById('confirm-out-button');
+  const cancelOutButton = document.getElementById('cancel-out-button');
+  const outButtons = document.querySelectorAll('[data-out-button="true"]');
+  const docButtons = document.querySelectorAll('[data-doc-button="true"]');
+  const docsModalTitle = document.getElementById('docs-modal-title');
+  const docsModalMeta = document.getElementById('docs-modal-meta');
+  const docsModalFrame = document.getElementById('docs-modal-frame');
+  const docsModalImage = document.getElementById('docs-modal-image');
+  const docsModalFallback = document.getElementById('docs-modal-fallback');
+  const docsModalOpenLink = document.getElementById('docs-modal-open-link');
+  const closeDocsButtons = [document.getElementById('close-docs-modal-top'), document.getElementById('close-docs-modal-bottom')];
+  const openDetailButton = document.getElementById('open-detail-modal');
+  const closeDetailButtons = [document.getElementById('close-detail-modal-top'), document.getElementById('close-detail-modal-bottom')];
+  const openOutModal = () => {
+    if (!outModal) {
+      return;
+    }
+    outModal.hidden = false;
+    confirmOutButton?.focus();
+  };
+  const closeOutModal = () => {
+    if (!outModal) {
+      return;
+    }
+    outModal.hidden = true;
+  };
+  const closeDetailModal = () => {
+    if (!detailModal) {
+      return;
+    }
+    detailModal.hidden = true;
+  };
+  const resetDocsPreview = () => {
+    if (docsModalFrame) {
+      docsModalFrame.hidden = true;
+      docsModalFrame.removeAttribute('src');
+    }
+    if (docsModalImage) {
+      docsModalImage.hidden = true;
+      docsModalImage.removeAttribute('src');
+    }
+    if (docsModalFallback) {
+      docsModalFallback.hidden = true;
+    }
+  };
+  const closeDocsModal = () => {
+    if (!docsModal) {
+      return;
+    }
+    docsModal.hidden = true;
+    resetDocsPreview();
+  };
+  const openDocsModal = (button) => {
+    if (!docsModal || !button) {
+      return;
+    }
+    resetDocsPreview();
+    const docUrl = button.dataset.docUrl || '';
+    const title = button.dataset.docTitle || 'Vista de plano';
+    const project = button.dataset.docProject || 'General';
+    const filename = button.dataset.docFilename || 'Archivo';
+    const contentType = (button.dataset.docContentType || '').toLowerCase();
+    if (docsModalTitle) {
+      docsModalTitle.textContent = title;
+    }
+    if (docsModalMeta) {
+      docsModalMeta.textContent = `${project} / ${filename}`;
+    }
+    if (docsModalOpenLink) {
+      docsModalOpenLink.href = docUrl;
+    }
+    if (contentType.startsWith('image/')) {
+      if (docsModalImage) {
+        docsModalImage.src = docUrl;
+        docsModalImage.hidden = false;
+      }
+    } else if (contentType === 'application/pdf' || contentType.startsWith('text/')) {
+      if (docsModalFrame) {
+        docsModalFrame.src = docUrl;
+        docsModalFrame.hidden = false;
+      }
+    } else if (docsModalFallback) {
+      docsModalFallback.hidden = false;
+    }
+    docsModal.hidden = false;
+  };
+  outButtons.forEach((button) => {
+    button.addEventListener('click', openOutModal);
+  });
+  cancelOutButton?.addEventListener('click', closeOutModal);
+  outModal?.addEventListener('click', (event) => {
+    if (event.target === outModal) {
+      closeOutModal();
+    }
+  });
+  openDetailButton?.addEventListener('click', () => {
+    if (detailModal) {
+      detailModal.hidden = false;
+    }
+  });
+  closeDetailButtons.forEach((button) => {
+    button?.addEventListener('click', closeDetailModal);
+  });
+  detailModal?.addEventListener('click', (event) => {
+    if (event.target === detailModal) {
+      closeDetailModal();
+    }
+  });
+  docButtons.forEach((button) => {
+    button.addEventListener('click', () => openDocsModal(button));
+  });
+  closeDocsButtons.forEach((button) => {
+    button?.addEventListener('click', closeDocsModal);
+  });
+  docsModal?.addEventListener('click', (event) => {
+    if (event.target === docsModal) {
+      closeDocsModal();
+    }
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && outModal && !outModal.hidden) {
+      closeOutModal();
+      return;
+    }
+    if (event.key === 'Escape' && detailModal && !detailModal.hidden) {
+      closeDetailModal();
+      return;
+    }
+    if (event.key === 'Escape' && docsModal && !docsModal.hidden) {
+      closeDocsModal();
+    }
+  });
+  confirmOutButton?.addEventListener('click', () => {
+    confirmOutForm?.submit();
+  });
+
+  const undoBanner = document.getElementById('undo-banner');
+  const undoButton = document.getElementById('undo-out-button');
+  const undoStatusText = document.getElementById('undo-status-text');
+  if (undoBanner && undoStatusText) {
+    let secondsLeft = Number.parseInt(undoBanner.dataset.secondsLeft || '0', 10);
+    const renderUndo = () => {
+      if (secondsLeft > 0) {
+        undoStatusText.textContent = `Disponible por ${secondsLeft} s.`;
+        return;
+      }
+      undoStatusText.textContent = 'Ya no se puede deshacer desde kiosk.';
+      undoBanner.classList.add('is-expired');
+      if (undoButton) {
+        undoButton.disabled = true;
+        undoButton.setAttribute('aria-disabled', 'true');
+      }
+    };
+    renderUndo();
+    if (secondsLeft > 0) {
+      window.setInterval(() => {
+        secondsLeft -= 1;
+        renderUndo();
+      }, 1000);
+    }
+  }
+
+  const idleLogoutForm = document.getElementById('idle-logout-form');
+  const idleTimeoutMs = {{ kiosk_idle_timeout_seconds * 1000 }};
+  let idleTimerId = null;
+  const triggerIdleLogout = () => {
+    if (outModal && !outModal.hidden) {
+      closeOutModal();
+    }
+    if (detailModal && !detailModal.hidden) {
+      closeDetailModal();
+    }
+    if (docsModal && !docsModal.hidden) {
+      closeDocsModal();
+    }
+    idleLogoutForm?.submit();
+  };
+  const resetIdleTimer = () => {
+    if (idleTimerId) {
+      window.clearTimeout(idleTimerId);
+    }
+    idleTimerId = window.setTimeout(triggerIdleLogout, idleTimeoutMs);
+  };
+  ['click', 'touchstart', 'keydown', 'submit', 'pointerdown'].forEach((eventName) => {
+    document.addEventListener(eventName, resetIdleTimer, { passive: true });
+  });
+  resetIdleTimer();
+</script>
+{% endblock %}

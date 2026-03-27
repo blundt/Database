@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="card">
+  <div class="actions">
+    <a class="link-button{% if current_path == '/admin' or current_path == '/admin/summary' %} is-active{% endif %}" href="/admin/summary">Resumen</a>
+    <a class="link-button{% if current_path.startswith('/admin/users') %} is-active{% endif %}" href="/admin/users">Usuarios</a>
+    <a class="link-button{% if current_path.startswith('/admin/roles') %} is-active{% endif %}" href="/admin/roles">Roles</a>
+    <a class="link-button{% if current_path == '/admin/audit' %} is-active{% endif %}" href="/admin/audit">Auditoria</a>
+    <a class="link-button{% if current_path == '/admin/settings' %} is-active{% endif %}" href="/admin/settings">Parametros</a>
+  </div>
+</section>
+<section class="page-head"><div><h2>Usuarios</h2><p class="muted">Busqueda por username o email, con filtro rapido por estado.</p></div><a class="button" href="/admin/users/new">Nuevo usuario</a></section>
+<section class="card">
+  <form method="get" class="form-grid single">
+    <label>Buscar<input type="text" name="q" value="{{ filters.q if filters else '' }}" placeholder="Username o email"></label>
+    <label>Estado<select name="status"><option value="all" {% if not filters or filters.status == 'all' %}selected{% endif %}>Todos</option><option value="active" {% if filters and filters.status == 'active' %}selected{% endif %}>Activos</option><option value="inactive" {% if filters and filters.status == 'inactive' %}selected{% endif %}>Inactivos</option></select></label>
+    <div class="actions"><button type="submit">Aplicar filtros</button><a class="link-button" href="/admin/users">Limpiar</a></div>
+  </form>
+  <p class="muted">Resumen: {{ summary.total }} total ? {{ summary.active }} activos ? {{ summary.inactive }} inactivos</p>
+  {% if has_filters %}<p class="muted">Filtros activos: {% if filters.q %}busqueda "{{ filters.q }}"{% endif %}{% if filters.q and filters.status != 'all' %} ? {% endif %}{% if filters.status != 'all' %}estado {{ 'activos' if filters.status == 'active' else 'inactivos' }}{% endif %}</p>{% endif %}
+</section>
+<section class="card"><table><thead><tr><th>Usuario</th><th>Email</th><th>Rol</th><th>Activo</th><th>Kiosk</th><th>Acciones</th></tr></thead><tbody>{% for row in users %}<tr><td>{{ row.username }}{% if current_user and row.id == current_user.id %} <span class="muted">(tu sesion)</span>{% endif %}</td><td>{{ row.email }}</td><td>{{ row.role.name if row.role else '-' }}</td><td>{{ 'Si' if row.is_active else 'No' }}</td><td>{{ 'Si' if row.kiosk_enabled else 'No' }}</td><td class="actions"><a href="/admin/users/{{ row.id }}/edit">Editar</a><form method="post" action="/admin/users/{{ row.id }}/toggle" class="inline-form" data-confirm="{% if row.is_active %}Se desactivara este usuario.{% else %}Se activara este usuario.{% endif %}"><button type="submit" class="{% if row.is_active %}warning{% endif %}">{{ 'Desactivar' if row.is_active else 'Activar' }}</button></form></td></tr>{% else %}<tr><td colspan="6">{% if has_filters %}No hay resultados para la busqueda o filtros aplicados.{% else %}Sin usuarios.{% endif %}</td></tr>{% endfor %}</tbody></table></section>
+{% endblock %}

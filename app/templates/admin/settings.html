@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="card">
+  <div class="actions">
+    <a class="link-button{% if current_path == '/admin' or current_path == '/admin/summary' %} is-active{% endif %}" href="/admin/summary">Resumen</a>
+    <a class="link-button{% if current_path.startswith('/admin/users') %} is-active{% endif %}" href="/admin/users">Usuarios</a>
+    <a class="link-button{% if current_path.startswith('/admin/roles') %} is-active{% endif %}" href="/admin/roles">Roles</a>
+    <a class="link-button{% if current_path == '/admin/audit' %} is-active{% endif %}" href="/admin/audit">Auditoria</a>
+    <a class="link-button{% if current_path == '/admin/settings' %} is-active{% endif %}" href="/admin/settings">Parametros</a>
+  </div>
+</section>
+<section class="card narrow"><h2>Parametros base</h2><form method="post" class="form-grid single"><label>HH base rate<input type="number" step="0.01" min="0" name="hh_base_rate" value="{{ setting.hh_base_rate }}" required></label><label>Moneda por defecto<input type="text" name="currency_default" value="{{ setting.currency_default }}" required minlength="3" maxlength="10" pattern="[A-Za-z]{3,10}"></label><span class="muted">Usa solo letras, por ejemplo CLP o USD.</span><button type="submit">Guardar</button></form></section>
+{% endblock %}

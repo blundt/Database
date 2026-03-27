@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="card">
+  <div class="actions">
+    <a class="link-button{% if current_path == '/admin' or current_path == '/admin/summary' %} is-active{% endif %}" href="/admin/summary">Resumen</a>
+    <a class="link-button{% if current_path.startswith('/admin/users') %} is-active{% endif %}" href="/admin/users">Usuarios</a>
+    <a class="link-button{% if current_path.startswith('/admin/roles') %} is-active{% endif %}" href="/admin/roles">Roles</a>
+    <a class="link-button{% if current_path == '/admin/audit' %} is-active{% endif %}" href="/admin/audit">Auditoria</a>
+    <a class="link-button{% if current_path == '/admin/settings' %} is-active{% endif %}" href="/admin/settings">Parametros</a>
+  </div>
+</section>
+<section class="page-head"><div><h2>Resumen ADMIN</h2><p class="muted">Portada operativa para revisar el estado administrativo y saltar rapido a las areas clave.</p></div></section>
+<section class="card">
+  <h3>Accesos rapidos</h3>
+  <div class="actions">
+    <a class="button" href="/admin/users">Usuarios</a>
+    <a class="button" href="/admin/roles">Roles</a>
+    <a class="button" href="/admin/audit">Auditoria</a>
+    <a class="button" href="/admin/settings">Parametros</a>
+  </div>
+</section>
+<section class="card">
+  <h3>Usuarios</h3>
+  <p class="muted">Total: {{ users_summary.total }} | Activos: {{ users_summary.active }} | Inactivos: {{ users_summary.inactive }}</p>
+</section>
+<section class="card">
+  <h3>Roles</h3>
+  <p class="muted">Total: {{ roles_summary.total }} | Activos: {{ roles_summary.active }} | Inactivos: {{ roles_summary.inactive }}</p>
+</section>
+<section class="card">
+  <h3>Senales operativas</h3>
+  <table>
+    <tbody>
+      <tr><th>Roles en uso</th><td>{{ signals.roles_in_use_count }}</td></tr>
+      <tr><th>Usuarios que deben cambiar clave</th><td>{{ signals.users_pending_password_change }}</td></tr>
+      <tr><th>Roles inactivos con usuarios asignados</th><td>{{ signals.inactive_roles_in_use|length }}</td></tr>
+    </tbody>
+  </table>
+  {% if signals.inactive_roles_in_use %}<p class="muted">Atencion: {% for row in signals.inactive_roles_in_use %}{{ row.name }}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+</section>
+<section class="card">
+  <h3>Actividad administrativa reciente</h3>
+  <table><thead><tr><th>Fecha / hora</th><th>Actor</th><th>Accion</th><th>Entidad</th><th>Detalle</th></tr></thead><tbody>{% for row in recent_logs %}<tr><td>{{ row.created_at.strftime('%Y-%m-%d %H:%M') }}</td><td>{{ row.user.username if row.user else '-' }}</td><td>{{ row.action }}</td><td>{{ row.entity }}</td><td>{{ row.detail or '-' }}</td></tr>{% else %}<tr><td colspan="5">Sin actividad administrativa reciente.</td></tr>{% endfor %}</tbody></table>
+</section>
+{% endblock %}

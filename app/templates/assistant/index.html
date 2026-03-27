@@ -1,0 +1,164 @@
+{% extends 'base.html' %}
+{% block content %}
+<style>
+  .assistant-layout { display:grid; grid-template-columns: 320px minmax(0,1fr); gap:1rem; }
+  .assistant-sidebar { display:grid; gap:1rem; align-content:start; }
+  .assistant-chat { display:grid; gap:1rem; }
+  .assistant-messages { display:grid; gap:0.85rem; }
+  .assistant-message { border:1px solid #d9d9d9; border-radius:12px; padding:0.9rem 1rem; background:#fff; }
+  .assistant-message.user { border-left:4px solid #4f7a5f; }
+  .assistant-message.query { border-left:4px solid #2f6ea8; }
+  .assistant-message.proposal { border-left:4px solid #c88a1e; background:#fffaf0; }
+  .assistant-message.execution { border-left:4px solid #2f7d46; background:#f6fff7; }
+  .assistant-message.error { border-left:4px solid #b54343; background:#fff5f5; }
+  .assistant-message.warning { border-left:4px solid #8a5b13; background:#fff9ef; }
+  .assistant-message.request { border-left:4px solid #5c6670; background:#f7f8fa; }
+  .assistant-meta { display:flex; flex-wrap:wrap; gap:0.5rem; font-size:0.85rem; color:#5f6770; margin-bottom:0.55rem; }
+  .assistant-pill { display:inline-flex; padding:0.15rem 0.5rem; border-radius:999px; background:#edf2f7; font-weight:600; }
+  .assistant-body { white-space:pre-wrap; margin:0; }
+  .assistant-composer textarea { min-height:120px; }
+  .assistant-list { display:grid; gap:0.6rem; }
+  .assistant-conversation { display:block; border:1px solid #e1e6eb; border-radius:12px; padding:0.75rem 0.9rem; text-decoration:none; color:inherit; background:#fff; }
+  .assistant-conversation.active { border-color:#2f6ea8; background:#f3f8fd; }
+  .assistant-conversation strong { display:block; }
+  .assistant-mini { font-size:0.85rem; color:#5f6770; }
+  .assistant-json { margin-top:0.65rem; }
+  .assistant-json pre { white-space:pre-wrap; word-break:break-word; }
+  .assistant-summary { margin:0.65rem 0 0 1rem; }
+  .assistant-summary li { margin-bottom:0.2rem; }
+  .assistant-actions { display:flex; gap:0.5rem; flex-wrap:wrap; margin-top:0.75rem; }
+  .assistant-empty { padding:1.25rem; border:1px dashed #cfd6dd; border-radius:12px; background:#fafbfc; }
+  @media (max-width: 960px) {
+    .assistant-layout { grid-template-columns: 1fr; }
+  }
+</style>
+<section class="page-head">
+  <div>
+    <p class="eyebrow">IA / n8n v1</p>
+    <h2>Asistente interno</h2>
+    <p class="muted">Copiloto operativo con separacion explicita entre leer, proponer y ejecutar.</p>
+  </div>
+  <form method="post" action="/assistant/conversations/new">
+    <button type="submit" class="secondary">Nueva conversacion</button>
+  </form>
+</section>
+<section class="assistant-layout">
+  <aside class="assistant-sidebar">
+    <article class="card">
+      <h3>Conversaciones recientes</h3>
+      <div class="assistant-list">
+        {% for row in conversations %}
+        <a class="assistant-conversation {% if selected_conversation and selected_conversation.id == row.conversation.id %}active{% endif %}" href="/assistant?conversation_id={{ row.conversation.id }}">
+          <strong>{{ row.conversation.title }}</strong>
+          <span class="assistant-mini">{{ row.message_count }} mensajes{% if row.pending_actions %} · {{ row.pending_actions }} pendientes{% endif %}</span>
+          <span class="assistant-mini">{{ row.last_message.content[:90] ~ ('...' if row.last_message and row.last_message.content|length > 90 else '') if row.last_message else 'Sin actividad aun.' }}</span>
+        </a>
+        {% else %}
+        <div class="assistant-empty">Todavia no hay conversaciones. Inicia una para dejar trazabilidad desde el primer mensaje.</div>
+        {% endfor %}
+      </div>
+    </article>
+    <article class="card">
+      <h3>Tools habilitadas</h3>
+      {% if available_tools %}
+      <ul class="assistant-summary">
+        {% for tool in available_tools %}
+        <li><strong>{{ tool.name }}</strong> <span class="assistant-mini">{{ tool.key }} · {{ tool.category or 'Sin categoria' }}</span></li>
+        {% endfor %}
+      </ul>
+      <p class="assistant-mini">Usa <code>/tool clave campo=valor</code> o JSON.</p>
+      {% else %}
+      <p class="assistant-mini">Tu usuario no tiene tools habilitadas en este momento.</p>
+      {% endif %}
+    </article>
+    <article class="card">
+      <h3>Base Excel futura</h3>
+      <ol class="assistant-summary">
+        {% for step in assistant_import_flow %}
+        <li>{{ step.step }} <span class="assistant-mini">({{ step.status }})</span></li>
+        {% endfor %}
+      </ol>
+      <p class="assistant-mini">La v1 deja este camino preparado, pero no habilita cargas masivas sin preview.</p>
+    </article>
+    <article class="card">
+      <h3>Ejemplos</h3>
+      <ul class="assistant-summary">
+        {% for example in assistant_examples %}
+        <li><strong>{{ example.mode }}:</strong> <code>{{ example.prompt }}</code></li>
+        {% endfor %}
+      </ul>
+    </article>
+    <article class="card">
+      <h3>Acciones recientes</h3>
+      <ul class="assistant-summary">
+        {% for row in recent_actions %}
+        <li><strong>{{ row.action_key }}</strong> <span class="assistant-mini">{{ row.status }} · conv {{ row.conversation_id }}</span></li>
+        {% else %}
+        <li class="assistant-mini">Sin acciones registradas.</li>
+        {% endfor %}
+      </ul>
+    </article>
+  </aside>
+  <div class="assistant-chat">
+    <article class="card">
+      <h3>{{ selected_conversation.title if selected_conversation else 'Nueva conversacion' }}</h3>
+      {% if selected_conversation %}
+      <div class="assistant-messages">
+        {% for row in message_rows %}
+        {% set msg = row.message %}
+        {% set meta = row.meta %}
+        {% set action = row.action_run %}
+        <article class="assistant-message {{ msg.kind if msg.role == 'assistant' else 'user' }}">
+          <div class="assistant-meta">
+            <span class="assistant-pill">{{ 'Usuario' if msg.role == 'user' else 'Asistente' }}</span>
+            <span class="assistant-pill">{{ assistant_kind_labels.get(msg.kind, msg.kind) }}</span>
+            {% if meta.intent_label %}<span>Interpretado como: {{ meta.intent_label }}</span>{% endif %}
+            <span>{{ msg.created_at.strftime('%Y-%m-%d %H:%M') }}</span>
+          </div>
+          <p class="assistant-body">{{ msg.content }}</p>
+          {% if meta.preview and meta.preview.summary_lines %}
+          <ul class="assistant-summary">
+            {% for line in meta.preview.summary_lines %}<li>{{ line }}</li>{% endfor %}
+          </ul>
+          {% endif %}
+          {% if action and action.status == 'preview' %}
+          <div class="assistant-actions">
+            <form method="post" action="/assistant/actions/{{ action.id }}/confirm" data-confirm="{{ meta.preview.confirm_text if meta.preview else 'Confirmar accion segura' }}">
+              <button type="submit">Confirmar accion</button>
+            </form>
+            <span class="assistant-mini">Estado actual: preview. No se ejecuto nada aun.</span>
+          </div>
+          {% elif action %}
+          <div class="assistant-actions">
+            <span class="assistant-mini">Estado de accion: {{ action.status }}</span>
+            {% if action.target_entity and action.target_entity_id %}
+            <span class="assistant-mini">{{ action.target_entity }} #{{ action.target_entity_id }}</span>
+            {% endif %}
+          </div>
+          {% endif %}
+          {% if meta.payload or meta.output or meta.result %}
+          <details class="assistant-json">
+            <summary>Ver detalle tecnico</summary>
+            {% if meta.payload %}<pre>{{ meta.payload|tojson(indent=2) }}</pre>{% endif %}
+            {% if meta.output %}<pre>{{ meta.output|tojson(indent=2) }}</pre>{% endif %}
+            {% if meta.result %}<pre>{{ meta.result|tojson(indent=2) }}</pre>{% endif %}
+          </details>
+          {% endif %}
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="assistant-empty">Aun no hay historial. Puedes empezar con una consulta simple o pedir una propuesta segura.</div>
+      {% endif %}
+    </article>
+    <article class="card assistant-composer">
+      <h3>Enviar mensaje</h3>
+      <form method="post" action="/assistant/message" class="form-grid single">
+        {% if selected_conversation %}<input type="hidden" name="conversation_id" value="{{ selected_conversation.id }}">{% endif %}
+        <label>Consulta o instruccion<textarea name="prompt" placeholder="Ej: resumen dashboard&#10;Ej: /tool qa-smoke mensaje=hola | horas=4&#10;Ej: crear cliente | nombre=Cliente Demo"></textarea></label>
+        <button type="submit">Enviar al asistente</button>
+      </form>
+    </article>
+  </div>
+</section>
+{% endblock %}

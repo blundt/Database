@@ -1,0 +1,122 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Movimiento</p>
+    <h2>Movimiento #{{ item.id }}</h2>
+    <p class="muted">
+      {{ status_label(item.type) }}
+      <span class="status-badge status-{{ item.status }}">{{ status_label(item.status) }}</span>
+      <span class="status-badge status-{{ item.payment_status }}">{{ status_label(item.payment_status) }}</span>
+      {{ 'Conciliado' if summary.is_reconciled else 'Sin conciliar' }}
+      - {{ 'Con respaldo' if summary.has_support else 'Falta respaldo' }}
+      {% if item.project %}- <a href="/projects/{{ item.project.id }}">{{ item.project.name }}</a>{% endif %}
+      {% if purchase_request %}- <a href="/purchases/{{ purchase_request.id }}">Compra #{{ purchase_request.id }}</a>{% endif %}
+    </p>
+  </div>
+  <div class="actions">
+    <a class="back-link" href="/finance">Volver a finanzas</a>
+    {% if purchase_request %}<a class="button secondary" href="/purchases/{{ purchase_request.id }}">Volver a compra</a>{% endif %}
+    {% if item.project %}<a class="button secondary" href="/projects/{{ item.project.id }}">Ver proyecto</a>{% endif %}
+    <a class="button secondary" href="/finance/{{ item.id }}/edit">Editar</a>
+    {% if item.status == 'draft' %}<form method="post" action="/finance/{{ item.id }}/post" class="inline-form" data-confirm="Se contabilizara este movimiento."><button type="submit">Contabilizar</button></form>{% endif %}
+    {% if item.status != 'void' %}<form method="post" action="/finance/{{ item.id }}/void" class="inline-form" data-confirm="Se anulara este movimiento y dejara de contar en el flujo financiero."><button type="submit" class="danger">Anular</button></form>{% endif %}
+  </div>
+</section>
+
+<section class="card">
+  <div class="context-banner">
+    <strong>{{ next_action }}</strong>
+    <span class="muted">{{ action_detail }}</span>
+  </div>
+  {% if blocking_reason %}
+  <div class="note-box">
+    <strong>Atencion:</strong>
+    <span class="muted">{{ blocking_reason }}</span>
+  </div>
+  {% endif %}
+</section>
+
+<section class="stats-grid">
+  <article class="stat-card"><span>Monto</span><strong>{{ item.amount }}</strong><small class="muted">{{ item.currency }}</small></article>
+  <article class="stat-card"><span>Fecha</span><strong>{{ item.date }}</strong><small class="muted">Movimiento operativo</small></article>
+  <article class="stat-card"><span>Contraparte</span><strong>{{ item.vendor_name or 'Sin proveedor' }}</strong><small class="muted">{{ item.category or 'Sin categoria' }}</small></article>
+  <article class="stat-card"><span>Adjuntos</span><strong>{{ summary.attachment_count }}</strong><small class="muted">{{ 'Con evidencia' if summary.has_support else 'Falta respaldo' }}</small></article>
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <h3>Centro de control</h3>
+    <div class="info-grid">
+      <div class="info-pair"><span class="detail-label">Proyecto</span><strong class="detail-value">{% if item.project %}<a href="/projects/{{ item.project.id }}">{{ item.project.name }}</a>{% else %}Sin proyecto{% endif %}</strong></div>
+      <div class="info-pair"><span class="detail-label">Compra origen</span><strong class="detail-value">{% if purchase_request %}<a href="/purchases/{{ purchase_request.id }}">Solicitud #{{ purchase_request.id }}</a>{% else %}Sin compra origen{% endif %}</strong></div>
+      <div class="info-pair"><span class="detail-label">Proveedor o contraparte</span><strong class="detail-value">{{ item.vendor_name or '-' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Categoria</span><strong class="detail-value">{{ item.category or '-' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Descripcion</span><strong class="detail-value">{{ item.description or '-' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Referencia de pago</span><strong class="detail-value">{{ item.payment_reference or '-' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Creado por</span><strong class="detail-value">{{ item.created_by_user.username if item.created_by_user else '-' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Ultima actualizacion</span><strong class="detail-value">{{ item.updated_at }}</strong></div>
+    </div>
+  </article>
+  <article class="card">
+    <form method="post" action="/finance/{{ item.id }}/attachments" enctype="multipart/form-data" class="form-shell">
+      <div class="context-banner">
+        <strong>Adjuntar respaldo</strong>
+        <span class="muted">Sube PDF o imagen para cerrar la trazabilidad documental desde este mismo detalle.</span>
+      </div>
+      <section class="form-section">
+        <div>
+          <h3>Archivo</h3>
+          <p class="form-hint">Ideal para factura, transferencia, comprobante o documento equivalente.</p>
+        </div>
+        <label>Seleccionar archivo
+          <input type="file" name="file" accept=".pdf,image/png,image/jpeg" required>
+          <span class="form-hint">Formatos admitidos: PDF, JPG y PNG.</span>
+        </label>
+      </section>
+      <div class="form-actions">
+        <button type="submit">Subir respaldo</button>
+      </div>
+    </form>
+    {% if item.status == 'draft' and not item.attachments %}
+    <div class="note-box">
+      <strong>Atencion:</strong>
+      <span class="muted">Todavia no hay respaldo cargado para este borrador.</span>
+    </div>
+    {% endif %}
+  </article>
+</section>
+
+<section class="card">
+  <h3>Seguimiento y retorno</h3>
+  <ul class="helper-list">
+    <li>{% if item.payment_status == 'paid' %}Pago registrado{% if item.paid_at %} el {{ item.paid_at }}{% endif %}.{% else %}El movimiento sigue pendiente de pago.{% endif %}</li>
+    <li>{% if item.is_reconciled %}La conciliacion ya fue marcada{% if item.reconciled_at %} el {{ item.reconciled_at }}{% endif %}.{% else %}Aun falta validacion de conciliacion.{% endif %}</li>
+    <li>{% if summary.has_support %}Hay respaldo documental disponible en la tabla de adjuntos.{% else %}Falta respaldo documental para este movimiento.{% endif %}</li>
+    {% if purchase_request %}<li><a href="/purchases/{{ purchase_request.id }}">Volver a la solicitud de compra</a> para revisar aprobacion, items y contexto original.</li>{% endif %}
+    {% if item.project %}<li><a href="/projects/{{ item.project.id }}">Abrir el proyecto</a> para revisar el impacto junto a compras y otros movimientos.</li>{% endif %}
+  </ul>
+</section>
+
+<section class="card">
+  <h3>Adjuntos</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Archivo</th><th>Tipo</th><th>Tamano</th><th>Subido por</th><th>Fecha</th></tr></thead>
+      <tbody>
+        {% for row in item.attachments %}
+        <tr>
+          <td><a href="/finance/attachments/{{ row.id }}/download">{{ row.original_filename }}</a></td>
+          <td>{{ row.content_type }}</td>
+          <td>{{ row.size_bytes }} bytes</td>
+          <td>{{ row.uploaded_by_user.username if row.uploaded_by_user else '-' }}</td>
+          <td>{{ row.uploaded_at }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5">Sin adjuntos cargados todavia.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

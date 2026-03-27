@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="card narrow">
+  <form method="post" class="form-shell">
+    <div class="context-banner">
+      <strong>{{ item.name if item else 'Nuevo material' }}</strong>
+      <span class="muted">Aqui configuras el catalogo maestro. Si el material lleva stock, activalo como inventariable y define sus umbrales; el ingreso real de existencias se hace despues en Inventario.</span>
+    </div>
+
+    <section class="form-section">
+      <div>
+        <h3>Datos base</h3>
+      </div>
+      <div class="field-grid two">
+        <label>Nombre
+          <input type="text" name="name" value="{{ item.name if item else '' }}" required maxlength="255">
+        </label>
+        <label>Unidad
+          <input type="text" name="unit" value="{{ item.unit if item else '' }}" required maxlength="50">
+        </label>
+      </div>
+      <div class="field-grid two">
+        <label>Costo unitario referencial
+          <input type="number" step="0.01" min="0" name="unit_cost" value="{{ item.unit_cost if item else '' }}" required>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" name="is_stock_item" {% if item and item.is_stock_item %}checked{% endif %}>
+          <span>Material inventariable</span>
+        </label>
+      </div>
+      <label>Notas
+        <textarea name="notes">{{ item.notes if item else '' }}</textarea>
+      </label>
+    </section>
+
+    <section class="form-section">
+      <div>
+        <h3>Parametros de inventario</h3>
+        <p class="form-hint">Paso 1: marca el material como inventariable y define minimo y punto de pedido. Paso 2: guarda. Paso 3: entra a Inventario para registrar la entrada inicial o futuros movimientos.</p>
+      </div>
+      <div class="field-grid two">
+        <label>Stock minimo
+          <input type="number" step="0.01" min="0" name="min_stock" value="{{ item.min_stock if item else '0.00' }}">
+        </label>
+        <label>Punto de pedido
+          <input type="number" step="0.01" min="0" name="reorder_point" value="{{ item.reorder_point if item else '0.00' }}">
+        </label>
+      </div>
+    </section>
+
+    {% if item and item.is_stock_item and item.is_active %}
+    <section class="form-section">
+      <div class="context-banner">
+        <strong>Siguiente paso</strong>
+        <span class="muted">Este material ya esta habilitado para inventario. Si necesitas cargar stock inicial, registrar entradas, salidas o ajustes, continua en su ficha de inventario.</span>
+      </div>
+      <div class="form-actions">
+        <a class="button secondary" href="/inventory/{{ item.id }}">Abrir inventario de este material</a>
+      </div>
+    </section>
+    {% endif %}
+
+    <div class="form-actions">
+      <a class="button secondary" href="/materials">Cancelar</a>
+      <button type="submit">Guardar</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

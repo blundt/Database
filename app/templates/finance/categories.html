@@ -1,0 +1,4 @@
+﻿{% extends 'base.html' %}
+{% block content %}
+<section class="grid two"><article class="card"><h2>Categorias financieras</h2><table><tbody>{% for row in items %}<tr><td>{{ row.name }}</td><td>{{ 'Si' if row.is_active else 'No' }}</td><td><form method="post" action="/finance/categories/{{ row.id }}/toggle" class="inline-form"><button type="submit">Toggle</button></form></td></tr>{% else %}<tr><td>Sin categorias.</td></tr>{% endfor %}</tbody></table></article><article class="card"><h3>Nueva categoria</h3><form method="post" class="form-grid single"><label>Nombre<input type="text" name="name" required></label><button type="submit">Agregar</button></form></article></section>
+{% endblock %}

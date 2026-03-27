@@ -1,0 +1,105 @@
+﻿{% extends 'base.html' %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Mantenimiento</p>
+    <h2>{{ item.title }}</h2>
+    <p class="muted"><span class="status-badge status-{{ item.status }}">{{ status_label(item.status) }}</span> Solicitud #{{ item.id }} - <a href="/maintenance/equipment/{{ item.equipment.id }}">{{ item.equipment.name }}</a></p>
+  </div>
+  <div class="actions">
+    <a class="back-link" href="/maintenance/requests">Volver a solicitudes</a>
+    <a class="button secondary" href="/maintenance/equipment/{{ item.equipment.id }}">Ver equipo</a>
+    <a class="button secondary" href="/maintenance/requests/{{ item.id }}/edit">Editar contexto</a>
+  </div>
+</section>
+
+<section class="stats-grid">
+  <article class="stat-card"><span>Equipo</span><strong>{{ item.equipment.name }}</strong><small class="muted">{{ item.equipment.code or 'Sin codigo' }}</small></article>
+  <article class="stat-card"><span>Atencion</span><strong>{{ status_label(item.service_mode) }}</strong></article>
+  <article class="stat-card"><span>Prioridad</span><strong>{{ status_label(item.priority) }}</strong></article>
+  <article class="stat-card"><span>Fecha objetivo</span><strong>{% if item.target_date %}{{ item.target_date }}{% else %}-{% endif %}</strong><small class="muted">{{ due_state.label }}</small></article>
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <div class="context-banner">
+      <strong>{{ status_label(item.status) }}</strong>
+      <span class="muted">Gestion correctiva con asignacion, prioridad y seguimiento simple.</span>
+    </div>
+    <div class="info-grid">
+      <div class="info-pair"><span class="detail-label">Equipo</span><strong class="detail-value"><a href="/maintenance/equipment/{{ item.equipment.id }}">{{ item.equipment.name }}</a></strong></div>
+      <div class="info-pair"><span class="detail-label">Estado</span><strong class="detail-value">{{ status_label(item.status) }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Atencion</span><strong class="detail-value">{{ status_label(item.service_mode) }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Prioridad</span><strong class="detail-value">{{ status_label(item.priority) }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Asignado a</span><strong class="detail-value">{{ item.assigned_to_user.username if item.assigned_to_user else 'Sin asignar' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Proveedor externo</span><strong class="detail-value">{% if item.service_mode == 'external' %}{{ item.external_vendor_name or 'Sin proveedor' }}{% else %}-{% endif %}</strong></div>
+      <div class="info-pair"><span class="detail-label">Creada por</span><strong class="detail-value">{{ item.created_by_user.username }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Problema</span><strong class="detail-value">{{ item.problem_description }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Resolucion</span><strong class="detail-value">{{ item.resolution_summary or '-' }}</strong></div>
+    </div>
+  </article>
+  <article class="card">
+    <h3>Cambiar estado</h3>
+    {% if allowed_next_statuses %}
+    <div class="helper-list">
+      <li>Usa "En curso" cuando ya exista una atencion activa o responsable claro.</li>
+      <li>La fecha objetivo ayuda a detectar atrasos, pero no bloquea el flujo.</li>
+      <li>Para resolver debes registrar un resumen de resolucion.</li>
+    </div>
+    {% endif %}
+    {% if 'in_progress' in allowed_next_statuses %}
+    <form method="post" action="/maintenance/requests/{{ item.id }}/status" class="form-grid single">
+      <input type="hidden" name="status" value="in_progress">
+      <button type="submit">Marcar en curso</button>
+    </form>
+    {% endif %}
+    {% if 'resolved' in allowed_next_statuses %}
+    <form method="post" action="/maintenance/requests/{{ item.id }}/status" class="form-grid single">
+      <input type="hidden" name="status" value="resolved">
+      <label>Resumen de resolucion
+        <textarea name="resolution_summary" required placeholder="Que se hizo para resolver la solicitud"></textarea>
+      </label>
+      <button type="submit">Resolver solicitud</button>
+    </form>
+    {% endif %}
+    {% if 'cancelled' in allowed_next_statuses %}
+    <form method="post" action="/maintenance/requests/{{ item.id }}/status" class="form-grid single" data-confirm="Se cancelara esta solicitud.">
+      <input type="hidden" name="status" value="cancelled">
+      <label>Motivo de cancelacion
+        <textarea name="resolution_summary" placeholder="Opcional"></textarea>
+      </label>
+      <button type="submit" class="danger">Cancelar solicitud</button>
+    </form>
+    {% endif %}
+    {% if not allowed_next_statuses %}
+    <p class="muted">La solicitud ya esta en estado final y no admite mas cambios en este Sprint.</p>
+    {% endif %}
+  </article>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h3>Historial de la solicitud</h3>
+      <p class="muted">Eventos tecnicos y de gestion registrados por el modulo.</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Fecha</th><th>Evento</th><th>Detalle</th><th>Usuario</th></tr></thead>
+      <tbody>
+        {% for row in event_rows %}
+        <tr>
+          <td>{{ row.event.occurred_at.strftime('%Y-%m-%d %H:%M') }}</td>
+          <td>{{ row.event_label }}</td>
+          <td>{{ row.event.detail }}</td>
+          <td>{{ row.event.user.username if row.event.user else '-' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4">Sin eventos registrados.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

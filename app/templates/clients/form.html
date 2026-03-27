@@ -1,0 +1,4 @@
+﻿{% extends 'base.html' %}
+{% block content %}
+<section class="card narrow"><h2>{{ 'Editar cliente' if item else 'Nuevo cliente' }}</h2><form method="post" class="form-grid single"><label>Nombre<input type="text" name="name" value="{{ item.name if item else '' }}" required></label><label>RUT<input type="text" name="rut" value="{{ item.rut if item else '' }}"></label><label>Contacto<input type="text" name="contact_name" value="{{ item.contact_name if item else '' }}"></label><label>Email<input type="email" name="email" value="{{ item.email if item else '' }}"></label><label>Telefono<input type="text" name="phone" value="{{ item.phone if item else '' }}"></label><label>Notas<textarea name="notes">{{ item.notes if item else '' }}</textarea></label><button type="submit">Guardar</button></form></section>
+{% endblock %}

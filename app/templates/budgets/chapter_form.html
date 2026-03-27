@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Capitulo</p>
+    <h2>{{ 'Editar capitulo' if item else 'Nuevo capitulo' }}</h2>
+    <p class="muted">{{ budget.title if budget else 'Sin presupuesto' }} / {{ budget.project.name if budget and budget.project else '-' }}</p>
+  </div>
+  <a class="back-link" href="{% if item %}/chapters/{{ item.id }}{% elif budget %}/budgets/{{ budget.id }}{% else %}/budgets{% endif %}">Volver</a>
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <form method="post" class="form-shell">
+      <div class="context-banner">
+        <strong>{{ item.name if item else 'Capitulo nuevo' }}</strong>
+        <span class="muted">Primero define identidad y orden. Planificacion, margenes y notas pueden completarse despues si aun estas armando el capitulo.</span>
+      </div>
+
+      <section class="form-section">
+        <div>
+          <h3>1. Identidad basica</h3>
+          <p class="form-hint">Campos esenciales para crear y ubicar rapido el capitulo dentro del presupuesto.</p>
+        </div>
+        <div class="field-grid two">
+          <label>Nombre del capitulo
+            <input type="text" name="name" value="{{ item.name if item else '' }}" required maxlength="255" placeholder="Ej: Desarme y limpieza inicial">
+            <span class="form-hint">Obligatorio.</span>
+          </label>
+          <label>Orden visible
+            <input type="number" name="order_no" value="{{ item.order_no if item else 1 }}" min="1" required>
+            <span class="form-hint">Obligatorio.</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <div>
+          <h3>2. Planificacion principal</h3>
+          <p class="form-hint">Datos utiles para operacion. Si aun no los sabes, puedes dejarlos vacios.</p>
+        </div>
+        <div class="field-grid two">
+          <label>Duracion estimada (dias)
+            <input type="number" name="duration_days" value="{{ item.duration_days if item else '' }}" min="0" placeholder="5">
+            <span class="form-hint">Opcional.</span>
+          </label>
+          <label>Dotacion estimada
+            <input type="number" name="crew_size" value="{{ item.crew_size if item else '' }}" min="0" placeholder="4">
+            <span class="form-hint">Opcional.</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <div>
+          <h3>3. Margenes del capitulo</h3>
+          <p class="form-hint">Usalos cuando este capitulo necesite porcentajes propios.</p>
+        </div>
+        <div class="field-grid three">
+          <label>Overhead (%)
+            <input type="number" step="0.01" min="0" name="overhead_pct" value="{{ item.overhead_pct if item else 0 }}">
+          </label>
+          <label>Utilidad (%)
+            <input type="number" step="0.01" min="0" name="profit_pct" value="{{ item.profit_pct if item else 0 }}">
+          </label>
+          <label>Contingencia (%)
+            <input type="number" step="0.01" min="0" name="contingency_pct" value="{{ item.contingency_pct if item else 0 }}">
+          </label>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <div>
+          <h3>4. Notas</h3>
+          <p class="form-hint">Solo agrega contexto que realmente ayude a ejecutar o entender este capitulo.</p>
+        </div>
+        <label>Notas operativas
+          <textarea name="notes" placeholder="Restricciones, dependencias o aclaraciones utiles para ejecutar este capitulo">{{ item.notes if item else '' }}</textarea>
+          <span class="form-hint">Opcional.</span>
+        </label>
+      </section>
+
+      <div class="form-actions">
+        <a class="button secondary" href="{% if item %}/chapters/{{ item.id }}{% elif budget %}/budgets/{{ budget.id }}{% else %}/budgets{% endif %}">Cancelar</a>
+        <button type="submit">{{ 'Guardar cambios' if item else 'Crear capitulo' }}</button>
+      </div>
+    </form>
+  </article>
+
+  <article class="card">
+    <h3>Guia rapida</h3>
+    <ul class="helper-list">
+      <li>Para crear rapido, solo necesitas nombre y orden.</li>
+      <li>Duracion y dotacion se pueden completar despues, cuando el plan este mas claro.</li>
+      <li>Usa margenes propios solo si este capitulo realmente se aparta del criterio general.</li>
+      <li>Las notas deben ayudar a decidir o ejecutar, no repetir el nombre del capitulo.</li>
+    </ul>
+  </article>
+</section>
+{% endblock %}

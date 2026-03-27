@@ -1,0 +1,111 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Comercial</p>
+    <h2>Presupuestos</h2>
+    <p class="muted page-subtitle">Vista de triage para detectar rapido que presupuesto abrir, cual pesa mas y cual necesita accion.</p>
+  </div>
+  <div class="actions">
+    <a class="button secondary" href="/projects">Crear desde proyecto</a>
+  </div>
+</section>
+
+<section class="stats-grid">
+  <article class="stat-card"><span>Total presupuestos</span><strong>{{ summary.count }}</strong></article>
+  <article class="stat-card"><span>Pipeline draft + sent</span><strong>{{ summary.pipeline_total }}</strong><small class="muted">Monto abierto</small></article>
+  <article class="stat-card"><span>Aceptados</span><strong>{{ summary.accepted_total }}</strong><small class="muted">Monto ganado</small></article>
+  <article class="stat-card"><span>Snapshots</span><strong>{{ summary.snapshot_total }}</strong><small class="muted">Historial acumulado</small></article>
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h3>Estado comercial</h3>
+        <p class="muted">Lectura rapida del pipeline para saber donde concentrar seguimiento.</p>
+      </div>
+    </div>
+    <div class="kpi-row">
+      {% for status, count in summary.status_counts.items() %}
+      <article class="detail-item">
+        <span class="detail-label">{{ status_label(status) }}</span>
+        <strong class="detail-value">{{ count }}</strong>
+      </article>
+      {% endfor %}
+    </div>
+  </article>
+
+  <details class="card">
+    <summary class="section-head" style="cursor:pointer;">
+      <div>
+        <h3>Proyectos listos para cotizar</h3>
+        <p class="muted">{{ project_rows|length }} proyectos con atajo para crear o retomar presupuesto.</p>
+      </div>
+      <span class="badge">Ver proyectos</span>
+    </summary>
+    <div class="stack-sm">
+      {% for row in project_rows %}
+      <div class="summary-strip">
+        <div class="section-head">
+          <div>
+            <strong>{{ row.project.name }}</strong>
+            <p class="muted">{{ row.project.client.name }} / {{ row.budget_count }} presupuestos</p>
+          </div>
+          <div class="actions table-actions">
+            {% if row.latest_budget %}<a href="/budgets/{{ row.latest_budget.id }}">Abrir ultimo</a>{% endif %}
+            <a class="button small" href="/projects/{{ row.project.id }}/budgets/new">Nuevo presupuesto</a>
+          </div>
+        </div>
+        {% if row.latest_budget %}
+        <p class="muted">Ultimo presupuesto: {{ row.latest_budget.title }} / {{ status_label(row.latest_budget.status) }} / {{ row.latest_budget_totals.grand_total }} {{ row.latest_budget_totals.currency }}</p>
+        {% else %}
+        <p class="muted">Sin historial previo de presupuestos para este proyecto.</p>
+        {% endif %}
+      </div>
+      {% else %}
+      <p class="list-empty">No hay proyectos activos disponibles.</p>
+      {% endfor %}
+    </div>
+  </details>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h3>Listado operativo</h3>
+      <p class="muted">Cada bloque prioriza identidad, estado, total y accion antes del detalle secundario.</p>
+    </div>
+  </div>
+  <div class="stack-sm">
+    {% for row in rows %}
+    <div class="summary-strip">
+      <div class="section-head">
+        <div>
+          <strong><a href="/budgets/{{ row.budget.id }}">{{ row.budget.title }}</a></strong>
+          <p class="muted">{{ row.budget.project.name }} / {{ row.budget.project.client.name }}</p>
+        </div>
+        <div class="actions table-actions">
+          <span class="status-badge status-{{ row.budget.status }}">{{ status_label(row.budget.status) }}</span>
+          <strong>{{ row.totals.grand_total }} {{ row.totals.currency }}</strong>
+          <a href="/budgets/{{ row.budget.id }}">Abrir</a>
+        </div>
+      </div>
+      <p class="muted"><strong>{{ row.attention_label }}</strong></p>
+      <details>
+        <summary class="muted" style="cursor:pointer;">Ver contexto operativo</summary>
+        <div class="info-grid">
+          <div class="info-pair"><span class="detail-label">Total base</span><strong class="detail-value">{{ row.totals.grand_base }} {{ row.totals.currency }}</strong></div>
+          <div class="info-pair"><span class="detail-label">Capitulos</span><strong class="detail-value">{{ row.chapter_count }}</strong></div>
+          <div class="info-pair"><span class="detail-label">Items</span><strong class="detail-value">{{ row.line_count }}</strong></div>
+          <div class="info-pair"><span class="detail-label">Snapshots</span><strong class="detail-value">{{ row.snapshot_count }}</strong></div>
+        </div>
+        <p class="muted">{{ row.attention_detail }}</p>
+      </details>
+    </div>
+    {% else %}
+    <p class="list-empty">Sin presupuestos.</p>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

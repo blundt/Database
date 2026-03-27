@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="card">
+  <div class="actions">
+    <a class="link-button{% if current_path == '/admin' or current_path == '/admin/summary' %} is-active{% endif %}" href="/admin/summary">Resumen</a>
+    <a class="link-button{% if current_path.startswith('/admin/users') %} is-active{% endif %}" href="/admin/users">Usuarios</a>
+    <a class="link-button{% if current_path.startswith('/admin/roles') %} is-active{% endif %}" href="/admin/roles">Roles</a>
+    <a class="link-button{% if current_path == '/admin/audit' %} is-active{% endif %}" href="/admin/audit">Auditoria</a>
+    <a class="link-button{% if current_path == '/admin/settings' %} is-active{% endif %}" href="/admin/settings">Parametros</a>
+  </div>
+</section>
+<section class="page-head"><div><h2>Auditoria</h2><p class="muted">Consulta rapida de actividad administrativa y operativa registrada.</p></div></section>
+<section class="card">
+  <form method="get" class="form-grid single">
+    <label>Actor<input type="text" name="actor" value="{{ filters.actor if filters else '' }}" placeholder="Username"></label>
+    <label>Accion<select name="action"><option value="">Todas</option>{% for item in filter_options.actions %}<option value="{{ item }}" {% if filters and filters.action == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
+    <label>Entidad<select name="entity"><option value="">Todas</option>{% for item in filter_options.entities %}<option value="{{ item }}" {% if filters and filters.entity == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
+    <label>Desde<input type="date" name="date_from" value="{{ filters.date_from if filters else '' }}"></label>
+    <label>Hasta<input type="date" name="date_to" value="{{ filters.date_to if filters else '' }}"></label>
+    <div class="actions"><button type="submit">Aplicar filtros</button><a class="link-button" href="/admin/audit">Limpiar</a></div>
+  </form>
+  {% if has_filters %}<p class="muted">Filtros activos:{% if filters.actor %} actor "{{ filters.actor }}"{% endif %}{% if filters.action %} | accion {{ filters.action }}{% endif %}{% if filters.entity %} | entidad {{ filters.entity }}{% endif %}{% if filters.date_from %} | desde {{ filters.date_from }}{% endif %}{% if filters.date_to %} | hasta {{ filters.date_to }}{% endif %}</p>{% endif %}
+</section>
+<section class="card"><table><thead><tr><th>Fecha / hora</th><th>Actor</th><th>Accion</th><th>Entidad</th><th>ID</th><th>Detalle</th></tr></thead><tbody>{% for row in logs %}<tr><td>{{ row.created_at.strftime('%Y-%m-%d %H:%M') }}</td><td>{{ row.user.username if row.user else '-' }}</td><td>{{ row.action }}</td><td>{{ row.entity }}</td><td>{{ row.entity_id if row.entity_id is not none else '-' }}</td><td>{{ row.detail or '-' }}</td></tr>{% else %}<tr><td colspan="6">{% if has_filters %}No hay registros para los filtros aplicados.{% else %}Sin registros.{% endif %}</td></tr>{% endfor %}</tbody></table></section>
+{% endblock %}

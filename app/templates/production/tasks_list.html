@@ -1,0 +1,348 @@
+{% extends 'base.html' %}
+{% block content %}
+<style>
+.task-backlog {
+  display: grid;
+  gap: 0.85rem;
+}
+.production-head-compact {
+  margin-bottom: 0.75rem;
+}
+.production-head-compact .page-subtitle {
+  margin-top: 0.2rem;
+  max-width: 56rem;
+}
+.production-head-compact .actions {
+  gap: 0.55rem;
+}
+.tasks-stats {
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+.tasks-stats .stat-card {
+  padding: 0.8rem 0.9rem;
+}
+.tasks-stats .stat-card span {
+  font-size: 0.8rem;
+}
+.tasks-stats .stat-card strong {
+  font-size: 1.05rem;
+}
+
+.task-card {
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 1rem;
+  padding: 1rem;
+  background: rgba(255, 255, 255, 0.96);
+  display: grid;
+  gap: 0.85rem;
+}
+.task-card.overdue { border-color: rgba(185, 28, 28, 0.28); background: rgba(254, 242, 242, 0.95); }
+.task-card.unassigned { border-color: rgba(120, 53, 15, 0.3); background: rgba(255, 251, 235, 0.95); }
+.task-card.due-soon { border-color: rgba(180, 83, 9, 0.28); background: rgba(255, 247, 237, 0.95); }
+.task-card-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-start;
+}
+.task-card-title {
+  display: grid;
+  gap: 0.35rem;
+}
+.task-card-title strong {
+  font-size: 1.05rem;
+}
+.task-meta {
+  display: flex;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+  color: var(--muted, #64748b);
+  font-size: 0.92rem;
+}
+.task-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+.task-metric {
+  border-radius: 0.85rem;
+  background: rgba(15, 23, 42, 0.04);
+  padding: 0.65rem;
+}
+.task-metric span {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--muted, #64748b);
+}
+.task-metric strong {
+  display: block;
+  margin-top: 0.2rem;
+}
+.task-context {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+.task-risk {
+  display: grid;
+  gap: 0.25rem;
+}
+.compact-support {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 1rem;
+  background: rgba(248, 250, 252, 0.92);
+}
+.compact-support p {
+  margin: 0;
+}
+.compact-support-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.compact-links {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.compact-list {
+  margin: 0;
+  padding-left: 1.1rem;
+  color: var(--muted, #64748b);
+}
+.compact-list li + li {
+  margin-top: 0.35rem;
+}
+.support-details {
+  margin-top: 1rem;
+}
+.support-details summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.support-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1rem;
+  margin-top: 0.9rem;
+}
+@media (max-width: 900px) {
+  .task-card-head,
+  .task-context,
+  .compact-support-head {
+    flex-direction: column;
+  }
+  .task-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+</style>
+<section class="page-head production-head-compact">
+  <div>
+    <p class="eyebrow">Produccion</p>
+    <h2>Backlog operativo de tareas</h2>
+    <p class="muted page-subtitle">Backlog vivo, prioridad real y acceso rapido a la operacion de cada tarea.</p>
+  </div>
+  <div class="actions">
+    <a class="button" href="/production/tasks/new">Nueva tarea</a>
+    <a class="button secondary" href="/production/time-entries">HH</a>
+    <a class="button secondary" href="/production/planning">Ver hoy</a>
+    <a class="button secondary" href="/production/weekly">Ver semana</a>
+    <a class="button secondary" href="/production/closures">Cierres</a>
+  </div>
+</section>
+
+<section class="stats-grid tasks-stats">
+  <article class="stat-card"><span>Backlog activo</span><strong>{{ summary.backlog_open_count }}</strong></article>
+  <article class="stat-card"><span>Tareas vencidas</span><strong>{{ summary.overdue_count }}</strong></article>
+  <article class="stat-card"><span>Sin encargado</span><strong>{{ summary.unassigned_count }}</strong></article>
+  <article class="stat-card"><span>HH pendientes</span><strong><a href="/production/time-entries/pending">{{ summary.pending_entry_hours }}</a></strong><small class="muted"><a href="/production/time-entries/pending">{{ summary.pending_entry_count }} envios</a></small></article>
+  <article class="stat-card"><span>Plan 7 dias</span><strong>{{ summary.planning_hours }}</strong><small class="muted">{{ summary.planning_assignment_count }} asignaciones</small></article>
+  <article class="stat-card"><span>Cierres en foco</span><strong>{{ summary.closure_attention_count }}</strong></article>
+</section>
+
+<section class="compact-support">
+  <div class="compact-support-head">
+    <div>
+      <strong>Foco rapido</strong>
+      <p class="muted">{% if focus_rows %}{{ focus_rows[0].task.title }} abre el backlog por {{ focus_rows[0].risk_label|lower }}.{% else %}Sin foco urgente; revisa el backlog por prioridad operativa normal.{% endif %}</p>
+    </div>
+    <div class="compact-links">
+      <a href="/production/time-entries">HH</a>
+      <a href="/production/time-entries/pending">Pendientes</a>
+      <a href="/production/planning">Plan diario</a>
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h3>Backlog principal</h3>
+      <p class="muted">Proyecto, encargado, crew, HH y siguiente accion operativa.</p>
+    </div>
+  </div>
+  <div class="task-backlog">
+    {% for row in rows %}
+    <article class="task-card{% if row.is_overdue %} overdue{% elif row.task.assigned_to_user is none and row.task.status not in ['done', 'cancelled'] %} unassigned{% elif row.is_due_soon %} due-soon{% endif %}">
+      <div class="task-card-head">
+        <div class="task-card-title">
+          <strong><a href="/production/tasks/{{ row.task.id }}">{{ row.task.title }}</a></strong>
+          <div class="task-meta">
+            <span>{{ row.task.project.name }}</span>
+            <span>{{ row.task.budget_chapter.name if row.task.budget_chapter else 'Sin capitulo' }}</span>
+            <span>Encargado {{ row.task.assigned_to_user.username if row.task.assigned_to_user else 'Sin encargado' }}</span>
+            <span>Crew {{ row.task.operative_users|map(attribute='username')|join(', ') if row.task.operative_users else 'sin crew operativo' }}</span>
+          </div>
+        </div>
+        <span class="status-badge status-{{ row.task.status }}">{{ status_label(row.task.status) }}</span>
+      </div>
+      <div class="task-metrics">
+        <div class="task-metric"><span>HH plan</span><strong>{{ row.task.planned_hours or '-' }}</strong></div>
+        <div class="task-metric"><span>HH aprobadas</span><strong>{{ row.approved_hours }}</strong></div>
+        <div class="task-metric"><span>Plan vinculado</span><strong>{{ row.planned_linked_hours or '-' }}</strong></div>
+        <div class="task-metric"><span>HH enviadas</span><strong>{{ row.pending_entry_count }}</strong></div>
+      </div>
+      <div class="task-context">
+        <div class="task-risk">
+          <strong>{{ row.risk_label }}</strong>
+          <span class="muted">{{ row.risk_detail }}</span>
+          {% if row.exception_labels %}<span class="muted">{{ row.exception_labels|join(' / ') }}</span>{% endif %}
+        </div>
+        <div class="task-risk">
+          <strong>{% if row.task.due_date %}{{ row.task.due_date }}{% else %}Sin compromiso{% endif %}</strong>
+          <span class="muted">{% if row.is_overdue %}Atrasada{% elif row.is_due_soon %}Por vencer{% elif row.task.end_date %}Termino previsto {{ row.task.end_date }}{% elif row.task.start_date %}Inicio previsto {{ row.task.start_date }}{% else %}Sin fechas operativas completas{% endif %}</span>
+        </div>
+        <div class="actions table-actions">
+          <a href="/production/tasks/{{ row.task.id }}">Abrir tarea</a>
+          <a href="/production/planning?project_id={{ row.task.project_id }}&task_id={{ row.task.id }}">Ver hoy</a>
+          <a href="/production/weekly?project_id={{ row.task.project_id }}&task_id={{ row.task.id }}">Ver semana</a>
+          <a href="/production/time-entries/new?project_id={{ row.task.project_id }}&task_id={{ row.task.id }}&return_to=/production/tasks/{{ row.task.id }}">Cargar HH</a>
+        </div>
+      </div>
+    </article>
+    {% else %}
+    <div class="context-banner">
+      <strong>Sin tareas registradas</strong>
+      <span class="muted">Todavia no hay backlog operativo cargado.</span>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="card support-details">
+  <details>
+    <summary>Ver foco inmediato y excepciones</summary>
+    <div class="support-grid">
+      <article>
+        <strong>Foco inmediato</strong>
+        <ul class="compact-list">
+          {% for row in focus_rows %}
+          <li><a href="/production/tasks/{{ row.task.id }}">{{ row.task.title }}</a> / {{ row.task.project.name }} / {{ row.risk_label }} / {{ row.task.assigned_to_user.username if row.task.assigned_to_user else 'Sin encargado' }}</li>
+          {% else %}
+          <li>No hay tareas en foco inmediato.</li>
+          {% endfor %}
+        </ul>
+      </article>
+      <article>
+        <strong>Excepciones operativas</strong>
+        <div class="kpi-row">
+          <article class="detail-item">
+            <span class="detail-label">Ejecucion sin avance</span>
+            <strong class="detail-value">{{ summary.execution_without_progress_count }}</strong>
+          </article>
+          <article class="detail-item">
+            <span class="detail-label">Plan sin ejecucion</span>
+            <strong class="detail-value">{{ summary.planned_without_execution_count }}</strong>
+          </article>
+          <article class="detail-item">
+            <span class="detail-label">Vencimiento debil</span>
+            <strong class="detail-value">{{ summary.weak_context_due_count }}</strong>
+          </article>
+          <article class="detail-item">
+            <span class="detail-label">HH sin tarea</span>
+            <strong class="detail-value">{{ summary.hh_without_task_count }}</strong>
+            <small class="muted">{{ summary.hh_without_task_hours }} HH</small>
+          </article>
+        </div>
+        <ul class="compact-list">
+          {% for row in exception_rows %}
+          <li><a href="/production/tasks/{{ row.task.id }}">{{ row.task.title }}</a> / {{ row.primary_exception }} / {{ row.project.name }}</li>
+          {% else %}
+          <li>Sin excepciones operativas relevantes por ahora.</li>
+          {% endfor %}
+        </ul>
+      </article>
+    </div>
+  </details>
+</section>
+
+<section class="card support-details">
+  <details>
+    <summary>Ver apoyo del backlog</summary>
+    <div class="support-grid">
+      <article>
+        <strong>Estados del backlog</strong>
+        <div class="kpi-row">
+          {% for status, count in summary.status_counts.items() %}
+          <article class="detail-item">
+            <span class="detail-label">{{ status_label(status) }}</span>
+            <strong class="detail-value">{{ count }}</strong>
+          </article>
+          {% endfor %}
+        </div>
+      </article>
+      <article>
+        <strong>Proyectos con mayor tension</strong>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Proyecto</th><th>Abiertas</th><th>Vencidas</th><th>HH pendientes</th><th>HH restantes</th></tr></thead>
+            <tbody>
+              {% for row in project_rows %}
+              <tr>
+                <td><a href="/projects/{{ row.project.id }}">{{ row.project.name }}</a></td>
+                <td>{{ row.open_count }} / {{ row.task_count }}</td>
+                <td>{{ row.overdue_count }}</td>
+                <td>{{ row.pending_entry_count }}</td>
+                <td>{{ row.remaining_hours }}</td>
+              </tr>
+              {% else %}
+              <tr><td colspan="5">Sin proyectos con carga registrada.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </article>
+      <article>
+        <strong>Cierres y desvio</strong>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Semana</th><th>Proyecto</th><th>Diff HH</th><th>Estado</th></tr></thead>
+            <tbody>
+              {% for row in closure_rows %}
+              <tr>
+                <td><a href="/production/closures/{{ row.closure.id }}">{{ row.closure.week_start }}</a></td>
+                <td>{{ row.closure.project.name }}</td>
+                <td>{{ row.metrics.diff_hours }}</td>
+                <td>{{ 'Atender' if row.needs_attention else 'Controlado' }}</td>
+              </tr>
+              {% else %}
+              <tr><td colspan="4">Todavia no hay cierres semanales.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </div>
+  </details>
+</section>
+{% endblock %}
+

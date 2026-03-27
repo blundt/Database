@@ -1,0 +1,5 @@
+﻿{% extends 'base.html' %}
+{% block content %}
+<section class="page-head"><div><h2>Proyectos</h2></div><a class="button" href="/projects/new">Nuevo proyecto</a></section>
+<section class="card"><table><thead><tr><th>Proyecto</th><th>Cliente</th><th>HH Rate</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>{% for row in items %}<tr><td><a href="/projects/{{ row.id }}">{{ row.name }}</a></td><td>{{ row.client.name }}</td><td>{{ row.hh_rate or '-' }}</td><td>{{ 'Archivado' if row.archived_at else 'Activo' }}</td><td class="actions"><a href="/projects/{{ row.id }}/edit">Editar</a><form method="post" action="/projects/{{ row.id }}/archive" class="inline-form"><button type="submit">Archivar</button></form></td></tr>{% else %}<tr><td colspan="5">Sin proyectos.</td></tr>{% endfor %}</tbody></table></section>
+{% endblock %}

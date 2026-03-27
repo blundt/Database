@@ -1,0 +1,339 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="page-head docs-page-head">
+  <div>
+    <h2>Docs</h2>
+    <p class="muted">Base documental minima por proyecto para PDF y DWG.</p>
+  </div>
+  <div class="actions docs-toolbar">
+    <button type="button" class="button" data-modal-open="docs-add-modal">+ Agregar</button>
+    <button type="button" class="button secondary" data-modal-open="docs-filter-modal">Filtros / Busqueda</button>
+    <a class="button tertiary" href="/docs/trash">Papelera</a>
+  </div>
+</section>
+
+{% if active_filters %}
+<section class="card docs-filter-chips-card">
+  <div class="card-head docs-filter-chips-head">
+    <div>
+      <h3>Filtros activos</h3>
+      <p class="muted">Quita filtros individuales o limpia la vista completa.</p>
+    </div>
+    <a class="button secondary small" href="{{ clear_filters_url }}">Limpiar filtros</a>
+  </div>
+  <div class="docs-filter-chips">
+    {% for chip in active_filters %}
+    <a class="docs-filter-chip" href="{{ chip.remove_url }}">
+      <span class="docs-filter-chip-label">{{ chip.label }}</span>
+      <strong>{{ chip.value }}</strong>
+      <span class="docs-filter-chip-remove">x</span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="card docs-list-card">
+  <div class="card-head">
+    <div>
+      <h3>Documentos</h3>
+      <p class="muted">Incluye documentos nuevos y registros legacy.</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th><a href="{{ sort_project_url }}" class="docs-sort-link {% if selected_sort == 'project' %}is-active{% endif %}">Proyecto</a></th>
+          <th>Titulo</th>
+          <th>Familia</th>
+          <th>Tipo</th>
+          <th><a href="{{ sort_status_url }}" class="docs-sort-link {% if selected_sort == 'status' %}is-active{% endif %}">Estado</a></th>
+          <th>Formato</th>
+          <th>Uso</th>
+          <th>Taller</th>
+          <th><a href="{{ sort_date_url }}" class="docs-sort-link {% if selected_sort == 'date' %}is-active{% endif %}">Fecha</a></th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in items %}
+        <tr>
+          <td data-label="Proyecto">{% if row.project %}<span class="docs-project-text">{{ row.project.name }}</span>{% else %}<span class="muted">Sin proyecto</span>{% endif %}</td>
+          <td data-label="Titulo">
+            <div class="docs-title-cell">
+              <a class="docs-title-link" href="/docs/{{ row.id }}">{{ row.title }}</a>
+              <span class="docs-meta-line">{{ row.original_filename }}</span>
+            </div>
+          </td>
+          <td data-label="Familia"><span class="docs-meta-text">{{ family_labels.get(row.family, row.family) }}</span></td>
+          <td data-label="Tipo"><span class="docs-meta-text">{{ doc_type_labels.get(row.doc_type, row.doc_type) }}</span></td>
+          <td data-label="Estado"><span class="docs-badge docs-badge-status docs-badge-status-{{ row.status }}">{{ status_labels.get(row.status, row.status) }}</span></td>
+          <td data-label="Formato"><span class="docs-badge docs-badge-format docs-badge-format-{{ row.file_format }}">{{ format_labels.get(row.file_format, row.file_format|upper) }}</span></td>
+          <td data-label="Uso"><span class="docs-badge docs-badge-usage docs-badge-usage-{{ row.usage }}">{{ usage_labels.get(row.usage, row.usage) }}</span></td>
+          <td data-label="Taller"><span class="docs-workshop-flag {% if row.visible_in_workshop %}is-visible{% endif %}">{{ '-' if row.visible_in_workshop else '—' }}</span></td>
+          <td data-label="Fecha"><span class="docs-meta-text">{{ row.created_at.strftime('%Y-%m-%d') if row.created_at else '-' }}</span></td>
+          <td data-label="Acciones">
+            <div class="actions table-actions docs-table-actions">
+              <a class="button secondary small" href="/docs/{{ row.id }}">Ver</a>
+              <a class="button secondary small" href="/docs/{{ row.id }}/preview">Previsualizar</a>
+              <button type="button" class="button secondary small" data-modal-open="docs-edit-modal-{{ row.id }}">Editar</button>
+              <form method="post" action="/docs/{{ row.id }}/delete" class="inline-form" data-confirm="Enviar este documento a la papelera?">
+                <input type="hidden" name="return_to" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
+                <button type="submit" class="danger small">Eliminar</button>
+              </form>
+              <a class="button small" href="/docs/{{ row.id }}/download">Descargar</a>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="10">Sin documentos para el filtro actual.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% for row in items %}
+<div class="docs-modal" id="docs-edit-modal-{{ row.id }}" hidden aria-hidden="true">
+  <div class="docs-modal-card docs-modal-card--narrow" role="dialog" aria-modal="true" aria-labelledby="docs-edit-title-{{ row.id }}">
+    <div class="docs-modal-head">
+      <div>
+        <h3 id="docs-edit-title-{{ row.id }}">Editar documento</h3>
+        <p class="muted">Actualiza metadata basica sin cambiar archivo, proyecto ni formato.</p>
+      </div>
+      <button type="button" class="button ghost" data-modal-close="docs-edit-modal-{{ row.id }}">Cerrar</button>
+    </div>
+    <div class="docs-modal-body">
+      <form method="post" action="/docs/{{ row.id }}/edit" class="form-grid single">
+        <input type="hidden" name="return_to" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
+        <label>Titulo
+          <input type="text" name="title" value="{{ row.title }}" required>
+        </label>
+        <label>Descripcion
+          <textarea name="description">{{ row.description or '' }}</textarea>
+        </label>
+        <label>Estado
+          <select name="status" required>
+            {% for value in status_options %}
+            <option value="{{ value }}" {% if row.status == value %}selected{% endif %}>{{ status_labels.get(value, value) }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Uso previsto
+          <select name="usage" required>
+            {% for value in usage_options %}
+            <option value="{{ value }}" {% if row.usage == value %}selected{% endif %}>{{ usage_labels.get(value, value) }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="checkbox-inline"><input type="checkbox" name="visible_in_workshop" {% if row.visible_in_workshop %}checked{% endif %}> Visible en taller</label>
+        <div class="form-actions">
+          <button type="submit">Guardar cambios</button>
+          <button type="button" class="button secondary" data-modal-close="docs-edit-modal-{{ row.id }}">Cancelar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endfor %}
+
+<div class="docs-modal" id="docs-add-modal" hidden aria-hidden="true">
+  <div class="docs-modal-card" role="dialog" aria-modal="true" aria-labelledby="docs-add-title">
+    <div class="docs-modal-head">
+      <div>
+        <h3 id="docs-add-title">Agregar documento</h3>
+        <p class="muted">Carga un PDF o DWG dentro del proyecto correspondiente.</p>
+      </div>
+      <button type="button" class="button ghost" data-modal-close="docs-add-modal">Cerrar</button>
+    </div>
+    <div class="docs-modal-body">
+      <form method="post" action="/docs/upload" enctype="multipart/form-data" class="form-grid single" data-doc-form data-doc-types='{{ doc_type_options | tojson }}'>
+        <label>Proyecto
+          <select name="project_id" required>
+            <option value="">Selecciona proyecto</option>
+            {% for project in projects %}
+            <option value="{{ project.id }}" {% if selected_project_id == project.id %}selected{% endif %}>{{ project.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Familia documental
+          <select name="family" required data-family-select>
+            {% for value in family_options %}
+            <option value="{{ value }}">{{ family_labels.get(value, value) }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Tipo documental
+          <select name="doc_type" required data-doc-type-select></select>
+        </label>
+        <label>Estado
+          <select name="status" required>
+            {% for value in status_options %}
+            <option value="{{ value }}">{{ status_labels.get(value, value) }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Uso previsto
+          <select name="usage" required>
+            {% for value in usage_options %}
+            <option value="{{ value }}">{{ usage_labels.get(value, value) }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="checkbox-inline"><input type="checkbox" name="visible_in_workshop"> Visible en taller</label>
+        <label>Titulo
+          <input type="text" name="title" required>
+        </label>
+        <label>Descripcion
+          <textarea name="description"></textarea>
+        </label>
+        <label>Archivo
+          <input type="file" name="file" accept=".pdf,.dwg,application/pdf,application/acad,image/vnd.dwg" required>
+        </label>
+        <p class="form-hint">Se admiten PDF y DWG. El formato se detecta desde el archivo cargado.</p>
+        <div class="form-actions">
+          <button type="submit">Guardar documento</button>
+          <button type="button" class="button secondary" data-modal-close="docs-add-modal">Cancelar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="docs-modal" id="docs-filter-modal" hidden aria-hidden="true">
+  <div class="docs-modal-card docs-modal-card--narrow" role="dialog" aria-modal="true" aria-labelledby="docs-filter-title">
+    <div class="docs-modal-head">
+      <div>
+        <h3 id="docs-filter-title">Filtros / Busqueda</h3>
+        <p class="muted">Acota el listado por proyecto, familia, estado, uso o titulo.</p>
+      </div>
+      <button type="button" class="button ghost" data-modal-close="docs-filter-modal">Cerrar</button>
+    </div>
+    <div class="docs-modal-body">
+      <form method="get" action="/docs" class="form-grid single">
+        <label>Buscar por titulo
+          <input type="text" name="q" value="{{ selected_q or '' }}" placeholder="Ej: plano general">
+        </label>
+        <label>Proyecto
+          <select name="project_id">
+            <option value="">Todos</option>
+            {% for project in projects %}
+            <option value="{{ project.id }}" {% if selected_project_id == project.id %}selected{% endif %}>{{ project.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Familia
+          <select name="family">
+            <option value="">Todas</option>
+            {% for value in family_options %}
+            <option value="{{ value }}" {% if selected_family == value %}selected{% endif %}>{{ family_labels.get(value, value) }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Estado
+          <select name="status">
+            <option value="">Todos</option>
+            {% for value in status_options %}
+            <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ status_labels.get(value, value) }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Uso
+          <select name="usage">
+            <option value="">Todos</option>
+            {% for value in usage_options %}
+            <option value="{{ value }}" {% if selected_usage == value %}selected{% endif %}>{{ usage_labels.get(value, value) }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <input type="hidden" name="sort" value="{{ selected_sort if selected_sort != 'date' else '' }}">
+        <div class="form-actions">
+          <button type="submit">Aplicar filtros</button>
+          <a class="button secondary" href="/docs">Limpiar</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const docForm = document.querySelector('[data-doc-form]');
+    if (docForm) {
+      const familySelect = docForm.querySelector('[data-family-select]');
+      const docTypeSelect = docForm.querySelector('[data-doc-type-select]');
+      const optionsByFamily = JSON.parse(docForm.dataset.docTypes || '{}');
+      const labels = {{ doc_type_labels | tojson }};
+
+      function syncDocTypes() {
+        const family = familySelect.value;
+        const options = optionsByFamily[family] || ['otro'];
+        const previous = docTypeSelect.value;
+        docTypeSelect.innerHTML = '';
+        options.forEach(function (value) {
+          const option = document.createElement('option');
+          option.value = value;
+          option.textContent = labels[value] || value;
+          if (value === previous) {
+            option.selected = true;
+          }
+          docTypeSelect.appendChild(option);
+        });
+      }
+
+      familySelect.addEventListener('change', syncDocTypes);
+      syncDocTypes();
+    }
+
+    function openModal(modal) {
+      modal.hidden = false;
+      modal.setAttribute('aria-hidden', 'false');
+      document.body.classList.add('modal-open');
+    }
+
+    function closeModal(modal) {
+      modal.hidden = true;
+      modal.setAttribute('aria-hidden', 'true');
+      if (!document.querySelector('.docs-modal:not([hidden])')) {
+        document.body.classList.remove('modal-open');
+      }
+    }
+
+    document.querySelectorAll('[data-modal-open]').forEach(function (trigger) {
+      trigger.addEventListener('click', function () {
+        const modal = document.getElementById(trigger.getAttribute('data-modal-open'));
+        if (modal) {
+          openModal(modal);
+        }
+      });
+    });
+
+    document.querySelectorAll('[data-modal-close]').forEach(function (trigger) {
+      trigger.addEventListener('click', function () {
+        const modal = document.getElementById(trigger.getAttribute('data-modal-close'));
+        if (modal) {
+          closeModal(modal);
+        }
+      });
+    });
+
+    document.querySelectorAll('.docs-modal').forEach(function (modal) {
+      modal.addEventListener('click', function (event) {
+        if (event.target === modal) {
+          closeModal(modal);
+        }
+      });
+    });
+
+    document.addEventListener('keydown', function (event) {
+      if (event.key !== 'Escape') {
+        return;
+      }
+      document.querySelectorAll('.docs-modal:not([hidden])').forEach(function (modal) {
+        closeModal(modal);
+      });
+    });
+  })();
+</script>
+{% endblock %}

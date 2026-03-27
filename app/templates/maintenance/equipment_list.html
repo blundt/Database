@@ -1,0 +1,42 @@
+﻿{% extends 'base.html' %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Mantenimiento</p>
+    <h2>Equipos mantenibles</h2>
+    <p class="muted page-subtitle">Catalogo operativo de equipos y activos que pueden generar solicitudes correctivas.</p>
+  </div>
+  <div class="actions">
+    <a class="button secondary" href="/maintenance/requests">Ver solicitudes</a>
+    <a class="button" href="/maintenance/equipment/new">Nuevo equipo</a>
+  </div>
+</section>
+
+<section class="card">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Equipo</th><th>Categoria</th><th>Ubicacion</th><th>Marca / modelo</th><th>Estado</th><th>Acciones</th></tr></thead>
+      <tbody>
+        {% for row in items %}
+        <tr>
+          <td>
+            <a href="/maintenance/equipment/{{ row.id }}">{{ row.name }}</a>
+            <div class="muted">{% if row.code %}{{ row.code }}{% else %}Sin codigo{% endif %}</div>
+          </td>
+          <td>{{ row.category or '-' }}</td>
+          <td>{{ row.location or '-' }}</td>
+          <td>{{ row.brand or '-' }}{% if row.model %} / {{ row.model }}{% endif %}</td>
+          <td>{{ 'Activo' if row.is_active else 'Inactivo' }}</td>
+          <td class="actions table-actions">
+            <a href="/maintenance/equipment/{{ row.id }}">Abrir</a>
+            <a href="/maintenance/equipment/{{ row.id }}/edit">Editar</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6">Sin equipos registrados todavia.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

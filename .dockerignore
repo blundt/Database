@@ -1,0 +1,10 @@
+﻿__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+.env
+postgres_data/
+storage/logs/
+storage/secure/
+storage/alerts/

@@ -1,0 +1,168 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Proyecto</p>
+    <h2>{{ item.name }}</h2>
+    <p class="muted">{{ item.client.name if item.client else '-' }}{% if item.archived_at %} / Archivado{% endif %}</p>
+  </div>
+  <div class="actions">
+    <a class="back-link" href="/projects">Volver a proyectos</a>
+    <a class="button secondary" href="/projects/{{ item.id }}/edit">Editar</a>
+    <a class="button" href="/projects/{{ item.id }}/budgets/new">Nuevo presupuesto</a>
+    <a class="button secondary" href="/production/tasks/new?project_id={{ item.id }}">Nueva tarea</a>
+    <a class="button secondary" href="/purchases/new?project_id={{ item.id }}">Nueva compra</a>
+    <a class="button secondary" href="/finance/new?project_id={{ item.id }}&type=expense">Nuevo gasto</a>
+    <a class="button secondary" href="/docs?project_id={{ item.id }}">Docs</a>
+  </div>
+</section>
+
+<section class="stats-grid">
+  <article class="stat-card"><span>Presupuestos</span><strong>{{ summary.budget_count }}</strong></article>
+  <article class="stat-card"><span>Tareas abiertas</span><strong>{{ summary.open_task_count }}</strong><small class="muted">{{ summary.task_count }} tareas registradas</small></article>
+  <article class="stat-card"><span>Compras activas</span><strong>{{ summary.active_purchase_count }}</strong><small class="muted">{{ summary.purchase_count }} solicitudes</small></article>
+  <article class="stat-card"><span>Pagos pendientes</span><strong>{{ summary.unpaid_finance_count }}</strong><small class="muted">{{ summary.finance_count }} movimientos</small></article>
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h3>Contexto operativo</h3>
+        <p class="muted">Punto de entrada rapido para venta, ejecucion, compras y control financiero.</p>
+      </div>
+    </div>
+    <div class="info-grid">
+      <div class="info-pair"><span class="detail-label">Cliente</span><strong class="detail-value">{{ item.client.name if item.client else '-' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Tarifa HH base</span><strong class="detail-value">{{ item.hh_rate or '-' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Notas</span><strong class="detail-value">{{ item.notes or '-' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Estado</span><strong class="detail-value">{{ 'Archivado' if item.archived_at else 'Activo' }}</strong></div>
+    </div>
+  </article>
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h3>Siguiente accion sugerida</h3>
+        <p class="muted">Resumen para no abrir varios modulos sin una razon clara.</p>
+      </div>
+    </div>
+    <ul class="helper-list">
+      {% if summary.budget_count == 0 %}<li>Crea el primer presupuesto para dejar alcance y costos visibles.</li>{% endif %}
+      {% if summary.open_task_count == 0 %}<li>Si ya se esta ejecutando, crea tareas para evitar HH sin contexto.</li>{% endif %}
+      {% if summary.active_purchase_count > 0 %}<li>Revisa compras activas para que no queden solicitudes aprobadas sin convertir.</li>{% endif %}
+      {% if summary.unpaid_finance_count > 0 %}<li>Hay movimientos pendientes de pago vinculados a este proyecto.</li>{% endif %}
+      {% if summary.budget_count and summary.open_task_count %}<li>El proyecto ya tiene base suficiente para seguimiento operativo regular.</li>{% endif %}
+    </ul>
+  </article>
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h3>Presupuestos recientes</h3>
+        <p class="muted">Acceso directo al estado comercial y a la estructura actual.</p>
+      </div>
+      <a class="button small" href="/projects/{{ item.id }}/budgets/new">Nuevo</a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Presupuesto</th><th>Estado</th><th>Creado</th></tr></thead>
+        <tbody>
+          {% for row in budgets %}
+          <tr>
+            <td><a href="/budgets/{{ row.id }}">{{ row.title }}</a></td>
+            <td><span class="status-badge status-{{ row.status }}">{{ status_label(row.status) }}</span></td>
+            <td>{{ row.created_at.strftime('%Y-%m-%d') if row.created_at else '-' }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3">Sin presupuestos para este proyecto.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </article>
+
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h3>Tareas recientes</h3>
+        <p class="muted">Backlog de ejecucion con acceso a HH desde la misma fila.</p>
+      </div>
+      <a class="button small" href="/production/tasks/new?project_id={{ item.id }}">Nueva</a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Tarea</th><th>Estado</th><th>Responsable</th><th>Acciones</th></tr></thead>
+        <tbody>
+          {% for row in tasks %}
+          <tr>
+            <td><a href="/production/tasks/{{ row.id }}">{{ row.title }}</a></td>
+            <td><span class="status-badge status-{{ row.status }}">{{ status_label(row.status) }}</span></td>
+            <td>{{ row.assigned_to_user.username if row.assigned_to_user else '-' }}</td>
+            <td class="actions table-actions"><a href="/production/time-entries/new?project_id={{ item.id }}&task_id={{ row.id }}">Cargar HH</a></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4">Sin tareas registradas.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </article>
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h3>Compras recientes</h3>
+        <p class="muted">Visibilidad sobre solicitudes aun en curso.</p>
+      </div>
+      <a class="button small" href="/purchases/new?project_id={{ item.id }}">Nueva</a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Solicitud</th><th>Estado</th><th>Monto</th></tr></thead>
+        <tbody>
+          {% for row in purchase_requests %}
+          <tr>
+            <td><a href="/purchases/{{ row.id }}">{{ row.title }}</a></td>
+            <td><span class="status-badge status-{{ row.status }}">{{ status_label(row.status) }}</span></td>
+            <td>{{ row.estimated_amount }} {{ row.currency }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3">Sin solicitudes de compra.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </article>
+
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h3>Movimientos recientes</h3>
+        <p class="muted">Pagos pendientes y gasto cargado para este proyecto.</p>
+      </div>
+      <a class="button small" href="/finance/new?project_id={{ item.id }}&type=expense">Nuevo</a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Movimiento</th><th>Estado</th><th>Pago</th><th>Monto</th></tr></thead>
+        <tbody>
+          {% for row in finance_transactions %}
+          <tr>
+            <td><a href="/finance/{{ row.id }}">{{ row.description or row.vendor_name or ('Movimiento #' ~ row.id) }}</a></td>
+            <td><span class="status-badge status-{{ row.status }}">{{ status_label(row.status) }}</span></td>
+            <td>{{ status_label(row.payment_status) }}</td>
+            <td>{{ row.amount }} {{ row.currency }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4">Sin movimientos financieros.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </article>
+</section>
+{% endblock %}

@@ -1,0 +1,5 @@
+﻿{% extends 'base.html' %}
+{% block content %}
+<section class="page-head"><div><h2>Tools Hub</h2></div>{% if has_permission(current_user, 'tools.manage') %}<a class="button secondary" href="/tools/admin">Admin</a>{% endif %}</section>
+<section class="card"><table><thead><tr><th>Tool</th><th>Categoria</th><th>Descripcion</th></tr></thead><tbody>{% for row in items %}<tr><td><a href="/tools/{{ row.id }}">{{ row.name }}</a></td><td>{{ row.category }}</td><td>{{ row.description }}</td></tr>{% else %}<tr><td colspan="3">Sin tools habilitados.</td></tr>{% endfor %}</tbody></table></section>
+{% endblock %}

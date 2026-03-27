@@ -1,0 +1,5 @@
+﻿{% extends 'base.html' %}
+{% block content %}
+<section class="page-head"><div><h2>Plantillas de tarea</h2></div><a class="button" href="/production/task-templates/new">Nueva plantilla</a></section>
+<section class="card"><table><thead><tr><th>Nombre</th><th>Unidad</th><th>Activo</th><th>Acciones</th></tr></thead><tbody>{% for row in items %}<tr><td>{{ row.name }}</td><td>{{ row.default_unit }}</td><td>{{ 'Si' if row.is_active else 'No' }}</td><td class="actions"><a href="/production/task-templates/{{ row.id }}/edit">Editar</a><form method="post" action="/production/task-templates/{{ row.id }}/toggle" class="inline-form"><button type="submit">Toggle</button></form></td></tr>{% else %}<tr><td colspan="4">Sin plantillas.</td></tr>{% endfor %}</tbody></table></section>
+{% endblock %}

@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Mantenimiento</p>
+    <h2>Preventivo</h2>
+    <p class="muted">Listado simple de vencimientos por fecha y por horometro.</p>
+  </div>
+  <div class="actions">
+    <a class="back-link" href="/maintenance/equipment">Volver a activos</a>
+  </div>
+</section>
+
+<section class="stats-grid">
+  <article class="stat-card"><span>Planes activos</span><strong>{{ summary.total }}</strong></article>
+  <article class="stat-card"><span>Vencidos</span><strong>{{ summary.overdue_count }}</strong></article>
+  <article class="stat-card"><span>Proximos por fecha</span><strong>{{ summary.upcoming_date_count }}</strong></article>
+  <article class="stat-card"><span>Proximos por horas</span><strong>{{ summary.upcoming_hourmeter_count }}</strong></article>
+</section>
+
+<section class="card">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Activo</th><th>Plan</th><th>Ultimo servicio</th><th>Proximo</th><th>Estado</th><th>Acciones</th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td><a href="/maintenance/equipment/{{ row.equipment.id }}">{{ row.equipment.name }}</a><div class="muted">{{ status_label(row.equipment.asset_type) }}</div></td>
+          <td>{{ row.plan.name }}<div class="muted">{{ status_label(row.plan.plan_type) }}</div></td>
+          <td>{% if row.plan.plan_type == 'date' %}{{ row.plan.last_service_date or '-' }}{% else %}{% if row.plan.last_service_hourmeter is not none %}{{ row.plan.last_service_hourmeter }} h{% else %}-{% endif %}{% endif %}</td>
+          <td>{% if row.plan.plan_type == 'date' %}{{ row.plan.next_due_date or '-' }}{% else %}{% if row.plan.next_due_hourmeter is not none %}{{ row.plan.next_due_hourmeter }} h{% else %}-{% endif %}{% endif %}</td>
+          <td>{{ row.due_state.label }}</td>
+          <td>
+            <form method="post" action="/maintenance/plans/{{ row.plan.id }}/execute" class="inline-form" data-confirm="Se registrara la ejecucion del plan preventivo.">
+              <input type="hidden" name="return_to" value="/maintenance/preventive">
+              <button type="submit">Ejecutar</button>
+            </form>
+            <a href="/maintenance/plans/{{ row.plan.id }}/edit">Editar</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6">Todavia no hay planes preventivos activos.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

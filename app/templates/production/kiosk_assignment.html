@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+{% block content %}
+<style>
+.kiosk-detail-grid { display: grid; gap: 1rem; }
+.kiosk-detail-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
+.kiosk-detail-metric { border-radius: 0.9rem; background: rgba(15, 23, 42, 0.05); padding: 0.8rem; }
+.kiosk-detail-metric span { display: block; color: var(--muted, #64748b); font-size: 0.8rem; }
+.kiosk-detail-metric strong { display: block; margin-top: 0.2rem; }
+@media (max-width: 900px) { .kiosk-detail-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Kiosk</p>
+    <h2>{{ entry.project_task.title if entry.project_task else 'Asignacion del dia' }}</h2>
+    <p class="muted">{{ entry.project.name if entry.project else '-' }} / fecha {{ entry.date }} / encargado {{ entry.project_task.assigned_to_user.username if entry.project_task and entry.project_task.assigned_to_user else '-' }}</p>
+  </div>
+  <div class="actions">
+    <a class="back-link" href="{{ return_to }}">Volver a mi jornada</a>
+    {% if entry.project_task_id %}
+    <a class="button secondary" href="/production/time-entries/new?project_id={{ entry.project_id }}&task_id={{ entry.project_task_id }}&return_to={{ return_to }}">Cargar HH</a>
+    {% endif %}
+  </div>
+</section>
+
+<section class="kiosk-detail-grid">
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h3>Contexto breve</h3>
+        <p class="muted">Lo necesario para entender tu tarea del dia sin entrar a una vista administrativa.</p>
+      </div>
+      {% if operational_comment and operational_comment.requires_review %}
+      <span class="badge">Requiere revision</span>
+      {% endif %}
+    </div>
+    <div class="info-grid">
+      <div class="info-pair"><span class="detail-label">Proyecto</span><strong class="detail-value">{{ entry.project.name if entry.project else '-' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Tarea</span><strong class="detail-value">{{ entry.project_task.title if entry.project_task else '-' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Encargado</span><strong class="detail-value">{{ entry.project_task.assigned_to_user.username if entry.project_task and entry.project_task.assigned_to_user else '-' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">HH planificadas hoy</span><strong class="detail-value">{{ entry.planned_hours }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Inicio previsto</span><strong class="detail-value">{{ entry.project_task.start_date if entry.project_task else '-' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Termino previsto</span><strong class="detail-value">{{ entry.project_task.end_date if entry.project_task else '-' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Fecha compromiso</span><strong class="detail-value">{{ entry.project_task.due_date if entry.project_task else '-' }}</strong></div>
+    </div>
+  </article>
+
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h3>Nota operativa del dia</h3>
+        <p class="muted">Esto indica que debe hacerse hoy y con que criterio tecnico partir la jornada. No es lo mismo que la novedad operativa real.</p>
+      </div>
+    </div>
+    <div class="context-banner">
+      <strong>Instruccion diaria</strong>
+      <span class="muted">{% if entry.notes == 'Distribucion preliminar automatica' %}Base preliminar automatica del dia, pendiente de asignar o ajustar.{% else %}{{ entry.notes or 'Aun no hay una nota operativa del dia definida para esta asignacion.' }}{% endif %}</span>
+    </div>
+  </article>
+
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h3>Como viene hoy</h3>
+        <p class="muted">Cruce liviano entre tu plan del dia y las HH ya registradas.</p>
+      </div>
+    </div>
+    <div class="kiosk-detail-metrics">
+      <div class="kiosk-detail-metric"><span>Plan hoy</span><strong>{{ entry.planned_hours }}</strong></div>
+      <div class="kiosk-detail-metric"><span>Real aprobado</span><strong>{{ approved_hours }}</strong></div>
+      <div class="kiosk-detail-metric"><span>Draft</span><strong>{{ draft_entries|length }}</strong></div>
+      <div class="kiosk-detail-metric"><span>Pendientes</span><strong>{{ submitted_entries|length }}</strong></div>
+    </div>
+    <div class="context-banner"><strong>Asistencia</strong><span class="muted">{{ attendance_label }}{% if attendance_ref and attendance_ref.first_time %} / inicio {{ attendance_ref.first_time }}{% endif %}{% if attendance_ref and attendance_ref.last_time %} / cierre {{ attendance_ref.last_time }}{% endif %}</span></div>
+    <ul class="helper-list">
+      {% if approved_entries %}<li>Ya tienes HH aprobadas para esta tarea hoy.</li>{% endif %}
+      {% if submitted_entries %}<li>Tienes HH enviadas a revision para esta tarea hoy.</li>{% endif %}
+      {% if draft_entries %}<li>Tienes HH draft que todavia puedes completar o revisar.</li>{% endif %}
+      {% if rejected_entries %}<li>Hay HH rechazadas que pueden necesitar correccion adicional.</li>{% endif %}
+      {% if not approved_entries and not submitted_entries and not draft_entries and not rejected_entries %}<li>Todavia no aparecen HH registradas para esta tarea hoy.</li>{% endif %}
+    </ul>
+  </article>
+
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h3>Novedad operativa</h3>
+        <p class="muted">Si el trabajo real no coincide con lo planificado, deja aqui el contexto humano para revision posterior.</p>
+      </div>
+    </div>
+    {% if operational_comment %}
+    <div class="context-banner">
+      <strong>Comentario actual</strong>
+      <span class="muted">{{ operational_comment.comment }}</span>
+    </div>
+    {% endif %}
+    {% if comment_locked %}
+    <div class="context-banner">
+      <strong>Comentario bloqueado</strong>
+      <span class="muted">Ya existen HH aprobadas para esta ejecucion diaria. En esta fase la novedad queda solo visible.</span>
+    </div>
+    {% else %}
+    <form method="post" action="/production/kiosk/assignments/{{ entry.id }}/comment" class="form-shell">
+      <input type="hidden" name="return_to" value="/production/kiosk/assignments/{{ entry.id }}">
+      <label>Comentario operativo
+        <textarea name="comment" required placeholder="Ej: no se pudo completar por falta de material, se trabajo solo media jornada o hubo cambio de frente">{{ operational_comment.comment if operational_comment else '' }}</textarea>
+      </label>
+      <div class="form-actions">
+        <button type="submit">{% if operational_comment %}Actualizar novedad{% else %}Guardar novedad{% endif %}</button>
+      </div>
+    </form>
+    {% endif %}
+  </article>
+</section>
+{% endblock %}

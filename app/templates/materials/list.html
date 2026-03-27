@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h2>Materiales</h2>
+    <p class="muted">Catalogo maestro de materiales. Aqui defines si un material lleva stock y sus umbrales; las existencias reales se cargan y mueven despues desde Inventario.</p>
+  </div>
+  <div class="actions">
+    <a class="button secondary" href="/inventory">Ir a inventario</a>
+    <a class="button" href="/materials/new">Nuevo material</a>
+  </div>
+</section>
+
+<section class="card">
+  <div class="context-banner">
+    <strong>Como usar Materiales e Inventario</strong>
+    <span class="muted">1. Crea o edita el material. 2. Marca "Inventariable". 3. Define stock minimo y punto de pedido. 4. Guarda. 5. Usa el enlace "Abrir inventario" para registrar la entrada inicial y los movimientos.</span>
+  </div>
+</section>
+
+<section class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Material</th><th>Unidad</th><th>Costo</th><th>Inventariable</th><th>Minimo</th><th>Reorden</th><th>Activo</th><th>Acciones</th></tr>
+      </thead>
+      <tbody>
+        {% for row in items %}
+        <tr>
+          <td>{{ row.name }}</td>
+          <td>{{ row.unit }}</td>
+          <td>{{ row.unit_cost }}</td>
+          <td>{{ 'Si' if row.is_stock_item else 'No' }}</td>
+          <td>{{ row.min_stock if row.is_stock_item else '-' }}</td>
+          <td>{{ row.reorder_point if row.is_stock_item else '-' }}</td>
+          <td>{{ 'Si' if row.is_active else 'No' }}</td>
+          <td class="actions table-actions">
+            <a href="/materials/{{ row.id }}/edit">Editar</a>
+            {% if row.is_stock_item and row.is_active %}<a href="/inventory/{{ row.id }}">Abrir inventario</a>{% endif %}
+            <form method="post" action="/materials/{{ row.id }}/toggle" class="inline-form"><button type="submit">Cambiar estado</button></form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8">Sin materiales.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

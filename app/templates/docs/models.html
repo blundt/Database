@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h2>Modelos documentales</h2>
+    <p class="muted">Pantalla legacy fuera del flujo principal de Docs.</p>
+  </div>
+  <a class="back-link" href="/docs">Volver a Docs</a>
+</section>
+<section class="grid two"><article class="card"><h3>Catalogo legacy</h3><table><tbody>{% for row in items %}<tr><td>{{ row.name }}</td><td>{{ row.description }}</td><td>{{ 'Si' if row.is_active else 'No' }}</td><td><form method="post" action="/docs/models/{{ row.id }}/toggle" class="inline-form"><button type="submit">Toggle</button></form></td></tr>{% else %}<tr><td>Sin modelos.</td></tr>{% endfor %}</tbody></table></article><article class="card"><h3>Nuevo modelo legacy</h3><p class="muted">Se mantiene solo para compatibilidad transicional.</p><form method="post" class="form-grid single"><label>Nombre<input type="text" name="name" required></label><label>Descripcion<textarea name="description"></textarea></label><button type="submit">Guardar</button></form></article></section>
+{% endblock %}

@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h2>Papelera Docs</h2>
+    <p class="muted">Documentos eliminados logicamente. Puedes restaurarlos o borrarlos de forma definitiva.</p>
+  </div>
+  <div class="actions">
+    <a class="back-link" href="/docs">Volver a Docs</a>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h3>Documentos eliminados</h3>
+      <p class="muted">La eliminacion definitiva borra el archivo fisico y el registro.</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Proyecto</th>
+          <th>Titulo</th>
+          <th>Estado</th>
+          <th>Formato</th>
+          <th>Uso</th>
+          <th>Eliminado</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in items %}
+        <tr>
+          <td data-label="Proyecto">{{ row.project.name if row.project else 'Sin proyecto' }}</td>
+          <td data-label="Titulo">
+            <div class="docs-title-cell">
+              <strong class="docs-title-link">{{ row.title }}</strong>
+              <span class="docs-meta-line">{{ row.original_filename }}</span>
+            </div>
+          </td>
+          <td data-label="Estado"><span class="docs-badge docs-badge-status docs-badge-status-{{ row.status }}">{{ status_labels.get(row.status, row.status) }}</span></td>
+          <td data-label="Formato"><span class="docs-badge docs-badge-format docs-badge-format-{{ row.file_format }}">{{ format_labels.get(row.file_format, row.file_format|upper) }}</span></td>
+          <td data-label="Uso"><span class="docs-badge docs-badge-usage docs-badge-usage-{{ row.usage }}">{{ usage_labels.get(row.usage, row.usage) }}</span></td>
+          <td data-label="Eliminado">{{ row.deleted_at.strftime('%Y-%m-%d %H:%M') if row.deleted_at else '-' }}</td>
+          <td data-label="Acciones">
+            <div class="actions table-actions docs-table-actions">
+              <form method="post" action="/docs/{{ row.id }}/restore" class="inline-form">
+                <button type="submit" class="button secondary small">Restaurar</button>
+              </form>
+              <form method="post" action="/docs/{{ row.id }}/delete-permanent" class="inline-form" data-confirm="Eliminar definitivamente este documento y su archivo?">
+                <button type="submit" class="danger small">Eliminar definitivo</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7">La papelera esta vacia.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

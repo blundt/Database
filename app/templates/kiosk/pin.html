@@ -1,0 +1,64 @@
+{% extends 'kiosk/base.html' %}
+{% block title %}PIN | {{ kiosk_user.username }}{% endblock %}
+{% block content %}
+<section class="kiosk-lock-shell">
+  <form method="post" action="/kiosk/users/{{ kiosk_user.id }}/login" class="kiosk-panel kiosk-lock-card" id="pin-form">
+    <input type="hidden" name="pin" id="pin-input">
+    <div class="kiosk-lock-header">
+      <div class="kiosk-brand">
+        <span class="eyebrow">Desbloquear kiosk</span>
+        <h1>{{ kiosk_user.username }}</h1>
+        <p>Ingresa tu PIN</p>
+      </div>
+      <a class="kiosk-link kiosk-lock-cancel" href="/kiosk">Cancelar</a>
+    </div>
+    <div class="kiosk-lock-layout">
+      <section class="kiosk-lock-summary">
+        <div class="kiosk-lock-user-badge">{{ kiosk_user.username[:1]|upper }}</div>
+        <div class="kiosk-brand">
+          <span class="eyebrow">Acceso personal</span>
+          <h2>{{ kiosk_user.username }}</h2>
+          <p>PIN de {{ kiosk_pin_length }} digitos</p>
+        </div>
+        <div class="kiosk-pin-dots kiosk-pin-dots-lock" aria-hidden="true">
+          {% for _ in range(kiosk_pin_length) %}
+          <div class="kiosk-pin-dot kiosk-pin-dot-lock" data-pin-slot></div>
+          {% endfor %}
+        </div>
+      </section>
+      <section class="kiosk-keypad kiosk-keypad-lock">
+        <div class="kiosk-keypad-grid kiosk-keypad-grid-lock">
+          {% for key in ['1','2','3','4','5','6','7','8','9','Borrar','0','Limpiar'] %}
+          <button type="button" class="kiosk-key kiosk-key-lock {% if key in ['Borrar', 'Limpiar'] %}alt{% endif %}" data-key="{{ key }}">{{ key }}</button>
+          {% endfor %}
+        </div>
+        <div class="kiosk-submit-row kiosk-submit-row-lock">
+          <a class="kiosk-button secondary" href="/kiosk">Cambiar persona</a>
+          <button type="submit" class="kiosk-button primary" id="pin-submit" disabled>Entrar</button>
+        </div>
+      </section>
+    </div>
+  </form>
+</section>
+<script>
+  const maxLength = {{ kiosk_pin_length }};
+  const pinInput = document.getElementById('pin-input');
+  const pinSubmit = document.getElementById('pin-submit');
+  const slots = Array.from(document.querySelectorAll('[data-pin-slot]'));
+  let value = '';
+  const sync = () => {
+    pinInput.value = value;
+    slots.forEach((slot, index) => { slot.textContent = index < value.length ? '*' : ''; });
+    pinSubmit.disabled = value.length !== maxLength;
+  };
+  document.querySelectorAll('[data-key]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const key = button.dataset.key;
+      if (key === 'Borrar') { value = value.slice(0, -1); sync(); return; }
+      if (key === 'Limpiar') { value = ''; sync(); return; }
+      if (/^\d$/.test(key) && value.length < maxLength) { value += key; sync(); }
+    });
+  });
+  sync();
+</script>
+{% endblock %}

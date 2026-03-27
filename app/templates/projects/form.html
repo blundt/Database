@@ -1,0 +1,72 @@
+﻿{% extends 'base.html' %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Proyecto</p>
+    <h2>{{ 'Editar proyecto' if item else 'Nuevo proyecto' }}</h2>
+    <p class="muted">Define cliente, nombre operativo y tarifa HH base del proyecto.</p>
+  </div>
+  <a class="back-link" href="{% if item %}/projects/{{ item.id }}{% else %}/projects{% endif %}">Volver</a>
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <form method="post" class="form-shell">
+      <div class="context-banner">
+        <strong>{{ item.name if item else 'Proyecto nuevo' }}</strong>
+        <span class="muted">{% if item %}Edita el proyecto y vuelve al detalle para seguir con presupuestos, tareas o compras.{% else %}Crea primero el proyecto para habilitar presupuesto, produccion y compras vinculadas.{% endif %}</span>
+      </div>
+
+      <section class="form-section">
+        <div>
+          <h3>Datos base</h3>
+          <p class="form-hint">Estos campos hacen visible el proyecto en toda la operacion.</p>
+        </div>
+        <div class="field-grid two">
+          <label>Cliente
+            <select name="client_id" required>
+              {% for client in clients %}<option value="{{ client.id }}" {% if item and item.client_id == client.id %}selected{% endif %}>{{ client.name }}</option>{% endfor %}
+            </select>
+            <span class="form-hint">Cliente al que pertenece el trabajo.</span>
+          </label>
+          <label>Nombre del proyecto
+            <input type="text" name="name" value="{{ item.name if item else '' }}" required maxlength="255" placeholder="Ej: Remolcador A / reparacion cubierta">
+            <span class="form-hint">Usa un nombre facil de reconocer por ventas, produccion y finanzas.</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <div>
+          <h3>Parametros operativos</h3>
+          <p class="form-hint">Tarifa y notas que ayudan a presupuestar y controlar ejecucion.</p>
+        </div>
+        <div class="field-grid two">
+          <label>Tarifa HH base del proyecto
+            <input type="number" step="0.01" min="0" name="hh_rate" value="{{ item.hh_rate if item else '' }}" placeholder="14500">
+            <span class="form-hint">Opcional. Si queda vacia, se usa la tarifa general configurada.</span>
+          </label>
+          <label>Notas operativas
+            <textarea name="notes" placeholder="Contexto, alcance corto, restricciones o recordatorios relevantes">{{ item.notes if item else '' }}</textarea>
+            <span class="form-hint">Visible como contexto para el resto del flujo.</span>
+          </label>
+        </div>
+      </section>
+
+      <div class="form-actions">
+        <a class="button secondary" href="{% if item %}/projects/{{ item.id }}{% else %}/projects{% endif %}">Cancelar</a>
+        <button type="submit">{{ 'Guardar proyecto' if not item else 'Guardar cambios' }}</button>
+      </div>
+    </form>
+  </article>
+
+  <article class="card">
+    <h3>Antes de guardar</h3>
+    <ul class="helper-list">
+      <li>Usa el nombre con el que realmente se reconoce el trabajo en terreno.</li>
+      <li>Si el proyecto requiere presupuesto, deja cliente y tarifa claros desde el inicio.</li>
+      <li>Las notas deben ayudar a decidir, no repetir el titulo.</li>
+    </ul>
+  </article>
+</section>
+{% endblock %}

@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Abastecimiento</p>
+    <h2>Solicitudes de compra</h2>
+    <p class="muted page-subtitle">Prioriza revision, aprobacion y conversion a gasto sin perder el hilo con proyecto y finanzas.</p>
+  </div>
+  <a class="button" href="/purchases/new">Nueva solicitud</a>
+</section>
+
+<section class="stats-grid">
+  <article class="stat-card"><span>Requieren atencion</span><strong>{{ summary.attention_count }}</strong><small class="muted">Revision o decision pendiente</small></article>
+  <article class="stat-card"><span>En revision</span><strong>{{ summary.status_counts.submitted }}</strong><small class="muted">{{ summary.submitted_total }}</small></article>
+  <article class="stat-card"><span>Listas para convertir</span><strong>{{ summary.approved_pending_conversion }}</strong><small class="muted">Aprobadas sin gasto</small></article>
+  <article class="stat-card"><span>Bloqueadas</span><strong>{{ summary.blocked_count }}</strong><small class="muted">Falta contexto o correccion</small></article>
+  <article class="stat-card"><span>Convertidas</span><strong>{{ summary.status_counts.converted }}</strong><small class="muted">{{ summary.converted_total }}</small></article>
+  <article class="stat-card"><span>Rechazadas</span><strong>{{ summary.status_counts.rejected }}</strong><small class="muted">Piden correccion</small></article>
+</section>
+
+<section class="card">
+  <form method="get" class="form-shell">
+    <section class="form-section">
+      <div>
+        <h3>Filtrar lectura operativa</h3>
+        <p class="form-hint">Usa filtros simples para revisar pendientes por estado o por proyecto.</p>
+      </div>
+      <div class="field-grid three">
+        <label>Estado
+          <select name="status">
+            <option value="">Todos los estados</option>
+            {% for row in purchase_statuses %}
+            <option value="{{ row }}" {% if selected_status == row %}selected{% endif %}>{{ status_label(row) }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Proyecto
+          <select name="project_id">
+            <option value="">Todos los proyectos</option>
+            {% for row in projects %}
+            <option value="{{ row.id }}" {% if selected_project_id == row.id %}selected{% endif %}>{{ row.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <div class="form-actions">
+          <button type="submit">Aplicar filtros</button>
+          <a class="button secondary" href="/purchases">Limpiar</a>
+        </div>
+      </div>
+    </section>
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h3>Cola operativa de compras</h3>
+      <p class="muted">Ordenada para mostrar primero lo que necesita decision humana o conversion a finanzas.</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Solicitud</th><th>Proyecto</th><th>Solicita</th><th>Items / monto</th><th>Estado</th><th>Finanzas</th><th>Atencion ahora</th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td>
+            <a href="/purchases/{{ row.request.id }}">{{ row.request.title }}</a>
+            <div class="muted">#{{ row.request.id }} · {{ row.request.supplier_suggested or 'Sin proveedor sugerido' }}</div>
+          </td>
+          <td>
+            {% if row.request.project %}
+            <a href="/projects/{{ row.request.project.id }}">{{ row.request.project.name }}</a>
+            {% else %}
+            Sin proyecto
+            {% endif %}
+          </td>
+          <td>{{ row.request.requested_by_user.username }}</td>
+          <td>{{ row.item_count }} item(s)<div class="muted">{{ row.estimated_amount }} {{ row.request.currency }}</div></td>
+          <td><span class="status-badge status-{{ row.request.status }}">{{ status_label(row.request.status) }}</span></td>
+          <td>
+            {% if row.has_finance %}
+            <a href="/finance/{{ row.request.converted_finance_txn_id }}">Movimiento #{{ row.request.converted_finance_txn_id }}</a>
+            {% else %}
+            Pendiente
+            {% endif %}
+          </td>
+          <td>
+            <strong>{{ row.next_action }}</strong>
+            <div class="muted">{{ row.action_detail }}</div>
+            {% if row.blocking_reason %}<div class="muted">Bloqueo: {{ row.blocking_reason }}</div>{% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7">No hay solicitudes para el filtro seleccionado.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

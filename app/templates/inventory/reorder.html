@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Inventario</p>
+    <h2>Reposicion</h2>
+    <p class="muted">Materiales bajo umbral y sugerencia simple para iniciar compras sin automatizacion agresiva.</p>
+  </div>
+  <div class="actions">
+    <a class="button secondary" href="/inventory">Volver a inventario</a>
+    {% if show_all %}<a class="button secondary" href="/inventory/reorder">Solo atencion</a>{% else %}<a class="button secondary" href="/inventory/reorder?show=all">Ver todos</a>{% endif %}
+  </div>
+</section>
+
+<section class="stats-grid">
+  <article class="stat-card"><span>Requieren atencion</span><strong>{{ summary.attention_count }}</strong></article>
+  <article class="stat-card"><span>Bajo minimo</span><strong>{{ summary.critical_count }}</strong><small class="muted">Criticos</small></article>
+  <article class="stat-card"><span>OK</span><strong>{{ summary.ok_count }}</strong><small class="muted">Solo visibles en ver todos</small></article>
+</section>
+
+<section class="card">
+  <div class="context-banner">
+    <strong>Regla de sugerencia</strong>
+    <span class="muted">{{ summary.suggestion_rule }}</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Material</th><th>Saldo actual</th><th>Minimo</th><th>Punto pedido</th><th>Estado</th><th>Sugerencia</th><th>Motivo</th><th>Acciones</th></tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td>{{ row.material.name }}</td>
+          <td>{{ row.current_stock }} {{ row.material.unit }}</td>
+          <td>{{ row.min_stock }}</td>
+          <td>{{ row.reorder_point }}</td>
+          <td>{{ row.status.label }}</td>
+          <td>{{ row.suggested_qty if row.needs_reorder else '-' }}</td>
+          <td>{{ row.reason }}</td>
+          <td class="actions table-actions">
+            <a href="/inventory/{{ row.material.id }}">Abrir</a>
+            {% if row.needs_reorder and has_permission(current_user, 'purchases.manage') %}
+            <form method="post" action="/inventory/reorder/{{ row.material.id }}/purchase-draft" class="inline-form">
+              <input type="hidden" name="suggested_qty" value="{{ row.suggested_qty }}">
+              <button type="submit">Crear borrador compra</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8">No hay materiales que requieran reposicion con el filtro actual.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

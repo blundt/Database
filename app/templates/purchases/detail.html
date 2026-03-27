@@ -1,0 +1,211 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Compra</p>
+    <h2>{{ item.title }}</h2>
+    <p class="muted">
+      <span class="status-badge status-{{ item.status }}">{{ status_label(item.status) }}</span>
+      Solicitud #{{ item.id }}
+      {% if item.project %}- <a href="/projects/{{ item.project.id }}">{{ item.project.name }}</a>{% endif %}
+      {% if item.supplier_suggested %}- {{ item.supplier_suggested }}{% endif %}
+    </p>
+  </div>
+  <div class="actions">
+    <a class="back-link" href="/purchases">Volver a compras</a>
+    {% if item.project %}<a class="button secondary" href="/projects/{{ item.project.id }}">Ver proyecto</a>{% endif %}
+    <a class="button secondary" href="/purchases/{{ item.id }}/edit">Editar</a>
+    {% if item.status in ['draft', 'rejected'] %}<form method="post" action="/purchases/{{ item.id }}/submit" class="inline-form" data-confirm="Se enviara esta solicitud a revision."><button type="submit">Enviar</button></form>{% endif %}
+    {% if can_approve and item.status == 'submitted' %}
+    <form method="post" action="/purchases/{{ item.id }}/approve" class="inline-form" data-confirm="Se aprobara esta solicitud para continuar con la compra.">
+      <input type="text" name="decision_note" placeholder="Nota opcional">
+      <button type="submit">Aprobar</button>
+    </form>
+    <form method="post" action="/purchases/{{ item.id }}/reject" class="inline-form" data-confirm="Se rechazara esta solicitud y debera corregirse antes de reenviarla.">
+      <input type="text" name="decision_note" placeholder="Motivo de rechazo" required>
+      <button type="submit" class="danger">Rechazar</button>
+    </form>
+    {% endif %}
+    {% if has_permission(current_user, 'finance.manage') and item.status in ['approved', 'converted'] %}<form method="post" action="/purchases/{{ item.id }}/convert" class="inline-form" data-confirm="Se convertira esta solicitud aprobada en un gasto financiero."><button type="submit" class="warning">Convertir a gasto</button></form>{% endif %}
+  </div>
+</section>
+
+<section class="stats-grid">
+  <article class="stat-card"><span>Monto estimado</span><strong>{{ summary.estimated_amount }}</strong><small class="muted">{{ item.currency }}</small></article>
+  <article class="stat-card"><span>Items</span><strong>{{ summary.item_count }}</strong><small class="muted">Base de compra</small></article>
+  <article class="stat-card"><span>Solicita</span><strong>{{ item.requested_by_user.username }}</strong><small class="muted">{{ item.created_at.date() }}</small></article>
+  <article class="stat-card"><span>Finanzas</span><strong>{% if finance_txn %}Movimiento #{{ finance_txn.id }}{% else %}Pendiente{% endif %}</strong><small class="muted">{{ status_label(finance_txn.status) if finance_txn else 'Sin conversion' }}</small></article>
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <div class="context-banner">
+      <strong>{{ next_action }}</strong>
+      <span class="muted">{{ action_detail }}</span>
+    </div>
+    {% if blocking_reason %}
+    <div class="note-box">
+      <strong>Bloqueo detectado:</strong>
+      <span class="muted">{{ blocking_reason }}</span>
+    </div>
+    {% endif %}
+    <h3>Centro operativo</h3>
+    <div class="info-grid">
+      <div class="info-pair"><span class="detail-label">Estado actual</span><strong class="detail-value">{{ status_label(item.status) }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Solicitante</span><strong class="detail-value">{{ item.requested_by_user.username }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Proyecto asociado</span><strong class="detail-value">{% if item.project %}<a href="/projects/{{ item.project.id }}">{{ item.project.name }}</a>{% else %}Sin proyecto{% endif %}</strong></div>
+      <div class="info-pair"><span class="detail-label">Proveedor sugerido</span><strong class="detail-value">{{ item.supplier_suggested or '-' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Movimiento financiero</span><strong class="detail-value">{% if finance_txn %}<a href="/finance/{{ finance_txn.id }}">Abrir movimiento #{{ finance_txn.id }}</a>{% else %}Pendiente{% endif %}</strong></div>
+      <div class="info-pair"><span class="detail-label">Siguiente paso</span><strong class="detail-value">{{ next_action }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Descripcion</span><strong class="detail-value">{{ item.description or '-' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Decision</span><strong class="detail-value">{{ item.decision_note or '-' }}</strong></div>
+    </div>
+  </article>
+  <article class="card">
+    <h3>Contexto rapido</h3>
+    <ul class="helper-list">
+      <li>Monto actual: {{ summary.estimated_amount }} {{ item.currency }} con {{ summary.item_count }} item(s).</li>
+      <li>{% if finance_txn %}La solicitud ya sigue en <a href="/finance/{{ finance_txn.id }}">movimiento #{{ finance_txn.id }}</a>.{% else %}Todavia no existe gasto financiero asociado.{% endif %}</li>
+      <li>{% if item.approved_by_user %}Aprobada por {{ item.approved_by_user.username }} el {{ item.approved_at }}.{% elif item.rejected_at %}Rechazada el {{ item.rejected_at }}.{% else %}Aun no hay decision final registrada.{% endif %}</li>
+      <li>Ultima actualizacion: {{ item.updated_at }}</li>
+    </ul>
+  </article>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h3>Gestionar items</h3>
+      <p class="muted">Esta es la zona principal para completar la solicitud antes de enviarla, aprobarla o convertirla.</p>
+    </div>
+  </div>
+  <div class="grid two">
+    <article>
+      <form method="post" action="/purchases/{{ item.id }}/items" class="form-shell">
+        <div class="context-banner">
+          <strong>Agregar item</strong>
+          <span class="muted">Cada item mejora el monto estimado y reduce ambiguedad antes de aprobar o convertir.</span>
+        </div>
+        <section class="form-section">
+          <div>
+            <h3>Detalle del item</h3>
+            <p class="form-hint">Puedes elegir un material existente o cargar el nombre manualmente.</p>
+          </div>
+          <div class="field-grid two">
+            <label>Material existente
+              <select name="material_id">
+                <option value="">Carga manual</option>
+                {% for row in materials %}<option value="{{ row.id }}">{{ row.name }}</option>{% endfor %}
+              </select>
+              <span class="form-hint">Opcional. Sirve para mantener consistencia con materiales base.</span>
+            </label>
+            <label>Nombre visible del item
+              <input type="text" name="item_name" required placeholder="Ej: Disco de corte 7 pulgadas">
+              <span class="form-hint">Lo que vera quien aprueba o compra.</span>
+            </label>
+          </div>
+          <div class="field-grid three">
+            <label>Cantidad
+              <input type="number" step="0.01" min="0.01" name="qty" required placeholder="10">
+              <span class="form-hint">Cantidad solicitada.</span>
+            </label>
+            <label>Unidad
+              <input type="text" name="unit" required placeholder="un, kg, lt">
+              <span class="form-hint">Unidad corta y entendible.</span>
+            </label>
+            <label>Precio unitario
+              <input type="number" step="0.01" min="0" name="unit_price" required placeholder="2500">
+              <span class="form-hint">Puede ser estimado si aun no hay cotizacion cerrada.</span>
+            </label>
+          </div>
+          <label>Nota del item
+            <textarea name="note" placeholder="Marca tecnica, urgencia o referencia adicional"></textarea>
+            <span class="form-hint">Util cuando la compra requiere una especificacion puntual.</span>
+          </label>
+        </section>
+        <div class="form-actions">
+          <button type="submit">Agregar item</button>
+        </div>
+      </form>
+    </article>
+    <article>
+      <h3>Items de la solicitud</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Item</th><th>Material</th><th>Comprado</th><th>Recepcionado</th><th>Pendiente</th><th>Estado recepcion</th><th>Precio unitario</th><th>Total</th><th>Recepcionar</th></tr></thead>
+          <tbody>
+            {% for row in item_rows %}
+            <tr>
+              <td>
+                <strong>{{ row.item.item_name }}</strong><div class="muted">Item #{{ row.item.id }}</div>
+                <div class="muted">{{ row.item.note or '-' }}</div>
+              </td>
+              <td>{{ row.item.material.name if row.item.material else '-' }}</td>
+              <td>{{ row.item.qty }} {{ row.item.unit }}</td>
+              <td>{{ row.received_qty }} {{ row.item.unit }}</td>
+              <td>{{ row.pending_qty }} {{ row.item.unit }}</td>
+              <td>{{ row.receipt_label }}</td>
+              <td>{{ row.item.unit_price }}</td>
+              <td>{{ row.total }}</td>
+              <td>
+                {% if not row.receipt_block_reason %}
+                <form method="post" action="/purchases/items/{{ row.item.id }}/receive" class="form-grid single">
+                  <input type="number" step="0.01" min="0.01" max="{{ row.pending_qty }}" name="qty" required placeholder="{{ row.pending_qty }}">
+                  <textarea name="note" placeholder="Recepcion parcial, guia o comentario"></textarea>
+                  <button type="submit" class="small">Recepcionar</button>
+                </form>
+                {% else %}
+                <div class="muted">{{ row.receipt_block_reason }}</div>
+                {% endif %}
+                {% if row.receipts %}
+                <div class="muted">
+                  {% for receipt in row.receipts %}
+                  <div>+ {{ receipt.qty }} el {{ receipt.received_at }}{% if receipt.note %} - {{ receipt.note }}{% endif %}</div>
+                  {% endfor %}
+                </div>
+                {% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="9">Sin items cargados todavia.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </article>
+  </div>
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <h3>Conversion a finanzas</h3>
+    {% if conversion_preview %}
+    <div class="info-grid">
+      <div class="info-pair"><span class="detail-label">Se generara como</span><strong class="detail-value">{{ status_label(conversion_preview.type) }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Estado inicial</span><strong class="detail-value">{{ status_label(conversion_preview.status) }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Pago inicial</span><strong class="detail-value">{{ status_label(conversion_preview.payment_status) }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Monto</span><strong class="detail-value">{{ conversion_preview.amount }} {{ conversion_preview.currency }}</strong></div>
+    </div>
+    {% if finance_txn %}
+    <div class="note-box">
+      <strong>Ya convertido:</strong>
+      <span class="muted">La solicitud ya tiene trazabilidad financiera en <a href="/finance/{{ finance_txn.id }}">movimiento #{{ finance_txn.id }}</a>.</span>
+    </div>
+    {% else %}
+    <p class="muted">Al convertir se creara un gasto borrador en finanzas con este monto y el contexto actual de la solicitud.</p>
+    {% endif %}
+    {% else %}
+    <p class="muted">La conversion se habilita cuando la solicitud ya esta aprobada.</p>
+    {% endif %}
+  </article>
+  <article class="card">
+    <h3>Trazabilidad</h3>
+    <ul class="helper-list">
+      {% for row in timeline %}
+      <li><strong>{{ row.label }}</strong>: {{ row.detail }}{% if row.at %} ({{ row.at }}){% endif %}</li>
+      {% endfor %}
+    </ul>
+  </article>
+</section>
+<div hidden aria-hidden="true">Estado {{ item.status }}</div>
+{% endblock %}

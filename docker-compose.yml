@@ -1,0 +1,49 @@
+﻿services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: conavre
+      POSTGRES_USER: conavre
+      POSTGRES_PASSWORD: conavre
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U conavre -d conavre"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:2.11.2
+    ports:
+      - "5678:5678"
+    environment:
+      GENERIC_TIMEZONE: America/Santiago
+      TZ: America/Santiago
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./scripts/n8n:/seed:ro
+
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg2://conavre:conavre@db:5432/conavre
+      SECRET_KEY: conavre-dev-secret-key
+      BOOTSTRAP_ADMIN_USERNAME: admin
+      BOOTSTRAP_ADMIN_PASSWORD: admin123
+      BOOTSTRAP_ADMIN_EMAIL: admin@conavre.local
+      DEFAULT_CURRENCY: CLP
+      N8N_BASE_URL: http://n8n:5678
+      N8N_AUTOMATION_KEY: conavre-dev-key
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - .:/app
+
+volumes:
+  postgres_data:
+  n8n_data:

@@ -1,0 +1,180 @@
+{% extends 'base.html' %}
+{% block content %}
+{% set current_project_id = item.project_id if item else selected_project_id %}
+{% set current_chapter_id = item.budget_chapter_id if item else None %}
+{% set current_crew_ids = item.operative_users|map(attribute='id')|list if item else [] %}
+<style>
+.crew-picker { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-top: 0.5rem; }
+.crew-option { display: flex; gap: 0.5rem; align-items: center; padding: 0.55rem 0.7rem; border: 1px solid rgba(15, 23, 42, 0.12); border-radius: 0.85rem; background: rgba(248, 250, 252, 0.92); }
+.crew-option input { margin: 0; }
+</style>
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Produccion</p>
+    <h2>{{ 'Editar tarea' if item else 'Nueva tarea' }}</h2>
+    <p class="muted">Deja separadas la conduccion de la tarea, el crew operativo y la ventana de ejecucion para que la planificacion diaria nazca con base usable.</p>
+  </div>
+  <a class="back-link" href="{{ return_to if return_to else (('/production/tasks/' ~ item.id) if item else '/production/tasks') }}">Volver</a>
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <form method="post" class="form-shell">
+      <input type="hidden" name="return_to" value="{{ return_to or '' }}">
+      <div class="context-banner">
+        <strong>{{ item.title if item else 'Nueva tarea operativa' }}</strong>
+        <span class="muted">La tarea puede tener un encargado de referencia y, por separado, varios usuarios operativos que si consumen HH.</span>
+      </div>
+
+      <section class="form-section">
+        <div>
+          <h3>Ubicacion operativa</h3>
+          <p class="form-hint">Selecciona primero el proyecto y luego, si aplica, el capitulo asociado.</p>
+        </div>
+        <div class="field-grid two">
+          <label>Proyecto
+            <select name="project_id" required data-project-select>
+              {% for project in projects %}
+              <option value="{{ project.id }}" {% if current_project_id == project.id %}selected{% endif %}>{{ project.name }} / {{ project.client.name if project.client else '-' }}</option>
+              {% endfor %}
+            </select>
+            <span class="form-hint">Determina donde se vera la tarea en backlog, HH y planificacion.</span>
+          </label>
+          <label>Capitulo del presupuesto
+            <select name="budget_chapter_id" data-chapter-select>
+              <option value="">Sin vinculo directo</option>
+              {% for row in chapters %}
+              <option value="{{ row.id }}" data-project-id="{{ row.budget.project_id if row.budget else '' }}" {% if current_chapter_id == row.id %}selected{% endif %}>{{ row.name }}{% if row.budget and row.budget.project %} / {{ row.budget.project.name }}{% endif %}</option>
+              {% endfor %}
+            </select>
+            <span class="form-hint">Usalo cuando la ejecucion de la tarea deba leerse contra presupuesto.</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <div>
+          <h3>Definicion de la tarea</h3>
+          <p class="form-hint">El titulo debe decir que trabajo concreto se espera terminar.</p>
+        </div>
+        <div class="field-grid two">
+          <label>Titulo visible
+            <input type="text" name="title" value="{{ item.title if item else '' }}" required maxlength="255" placeholder="Ej: Cambio de planchas de costado de babor">
+            <span class="form-hint">Evita nombres vagos como pendiente, revision o varios.</span>
+          </label>
+          <label>Plantilla base
+            <select name="task_template_id">
+              <option value="">Sin plantilla</option>
+              {% for tpl in templates_list %}
+              <option value="{{ tpl.id }}" {% if item and item.task_template_id == tpl.id %}selected{% endif %}>{{ tpl.name }}</option>
+              {% endfor %}
+            </select>
+            <span class="form-hint">Sirve para repetir frentes de trabajo conocidos.</span>
+          </label>
+        </div>
+        <div class="field-grid two">
+          <label>Encargado / supervisor
+            <select name="assigned_to_user_id">
+              <option value="">Sin asignar por ahora</option>
+              {% for row in users %}
+              <option value="{{ row.id }}" {% if item and item.assigned_to_user_id == row.id %}selected{% endif %}>{{ row.username }}</option>
+              {% endfor %}
+            </select>
+            <span class="form-hint">Es la referencia operativa de la tarea. No implica HH por si sola.</span>
+          </label>
+          <label>Estado operativo
+            <select name="status" required>
+              {% for row in statuses %}
+              <option value="{{ row }}" {% if item and item.status == row %}selected{% endif %}>{{ status_label(row) }}</option>
+              {% endfor %}
+            </select>
+            <span class="form-hint">No cambies estado por costumbre; cambialo cuando la realidad ya cambio.</span>
+          </label>
+        </div>
+        <div>
+          <span class="detail-label">Crew operativo</span>
+          <div class="crew-picker">
+            {% for row in users %}
+            <label class="crew-option">
+              <input type="checkbox" name="crew_user_ids" value="{{ row.id }}" {% if row.id in current_crew_ids %}checked{% endif %}>
+              <span>{{ row.username }}</span>
+            </label>
+            {% endfor %}
+          </div>
+          <span class="form-hint">Marca aqui las personas que si pueden consumir HH y recibir asignaciones diarias en esta tarea.</span>
+        </div>
+        <label>Descripcion operativa
+          <textarea name="description" placeholder="Alcance, restricciones, criterio de termino o dependencia critica">{{ item.description if item else '' }}</textarea>
+          <span class="form-hint">Tiene que permitir que otra persona entienda la tarea sin pedir mas contexto.</span>
+        </label>
+      </section>
+
+      <section class="form-section">
+        <div>
+          <h3>Calendario base y esfuerzo</h3>
+          <p class="form-hint">Las fechas dejan lista la base para planificacion real. La fecha compromiso sigue siendo una alerta de control aparte.</p>
+        </div>
+        <div class="field-grid two">
+          <label>Fecha inicio
+            <input type="date" name="start_date" value="{{ item.start_date if item and item.start_date else '' }}">
+            <span class="form-hint">Inicio previsto de ejecucion operativa.</span>
+          </label>
+          <label>Fecha termino
+            <input type="date" name="end_date" value="{{ item.end_date if item and item.end_date else '' }}">
+            <span class="form-hint">Termino previsto de ejecucion operativa.</span>
+          </label>
+        </div>
+        <div class="field-grid two">
+          <label>HH planificadas
+            <input type="number" step="0.01" min="0" name="planned_hours" value="{{ item.planned_hours if item else '' }}" placeholder="24">
+            <span class="form-hint">Puede quedar vacio si todavia no existe una estimacion usable.</span>
+          </label>
+          <label>Fecha compromiso
+            <input type="date" name="due_date" value="{{ item.due_date if item and item.due_date else '' }}">
+            <span class="form-hint">Se mantiene como fecha de control y vencimiento, separada del rango de ejecucion.</span>
+          </label>
+        </div>
+      </section>
+
+      <div class="form-actions">
+        <a class="button secondary" href="{{ return_to if return_to else (('/production/tasks/' ~ item.id) if item else '/production/tasks') }}">Cancelar</a>
+        <button type="submit">{{ 'Guardar cambios' if item else 'Crear tarea' }}</button>
+      </div>
+    </form>
+  </article>
+
+  <article class="card">
+    <h3>Checklist rapido</h3>
+    <ul class="helper-list">
+      <li>El encargado coordina la tarea, pero el crew es quien queda habilitado para consumir HH.</li>
+      <li>Si la tarea tendra plan diario real, intenta dejar desde ya inicio, termino y crew operativo.</li>
+      <li>La fecha compromiso sigue sirviendo para alertas, aunque el trabajo se reparta en varios dias.</li>
+    </ul>
+  </article>
+</section>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const projectSelect = document.querySelector("[data-project-select]");
+  const chapterSelect = document.querySelector("[data-chapter-select]");
+  if (!projectSelect || !chapterSelect) {
+    return;
+  }
+  const options = Array.from(chapterSelect.querySelectorAll("option[data-project-id]"));
+  function syncChapters() {
+    const projectId = projectSelect.value;
+    options.forEach((option) => {
+      const match = !projectId || option.dataset.projectId === projectId;
+      option.hidden = !match;
+      option.disabled = !match;
+    });
+    const selected = chapterSelect.options[chapterSelect.selectedIndex];
+    if (selected && selected.hidden) {
+      chapterSelect.value = "";
+    }
+  }
+  projectSelect.addEventListener("change", syncChapters);
+  syncChapters();
+});
+</script>
+{% endblock %}

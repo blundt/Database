@@ -1,0 +1,298 @@
+﻿{% extends 'base.html' %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Asistencia</p>
+    <h2>Control de asistencia</h2>
+    <p class="muted page-subtitle">Empieza por lo que necesita accion hoy y deja el control mensual e historico como apoyo del seguimiento.</p>
+  </div>
+  <div class="actions">
+    <a class="button" href="/attendance/kiosk">Abrir kiosk</a>
+    <a class="button secondary" href="/attendance/export?year={{ selected_year }}&month={{ selected_month }}">Exportar {{ period.label }}</a>
+    {% if not period.is_current_period %}
+    <a class="button secondary" href="/attendance">Volver al periodo activo</a>
+    {% endif %}
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h3>Foco de hoy</h3>
+      <p class="muted">Usa esta capa para decidir rapido a quien revisar, quien aun no marco y si la jornada del dia ya esta cerrando de forma consistente.</p>
+    </div>
+    <span class="badge">{{ period.today }}</span>
+  </div>
+  <section class="stats-grid">
+    <article class="stat-card"><span>Requieren revision</span><strong>{{ summary.today_review_count }}</strong></article>
+    <article class="stat-card"><span>Sin marcacion</span><strong>{{ summary.today_missing_users }}</strong></article>
+    <article class="stat-card"><span>Entradas validas</span><strong>{{ summary.today_in }}</strong></article>
+    <article class="stat-card"><span>Salidas validas</span><strong>{{ summary.today_out }}</strong></article>
+  </section>
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h3>Situaciones que requieren accion hoy</h3>
+        <p class="muted">Prioriza secuencias incompletas, salidas sin entrada y registros anulados que necesitan reemplazo.</p>
+      </div>
+      <span class="badge">{{ review.attention_rows|length }}</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Usuario</th><th>Estado</th><th>Detalle</th><th>Accion sugerida</th></tr></thead>
+        <tbody>
+          {% for row in review.attention_rows %}
+          <tr>
+            <td>{{ row.user.username }}</td>
+            <td>{{ row.status }}</td>
+            <td>{{ row.detail }}</td>
+            <td>{{ row.next_action }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4">No hay secuencias pendientes de revision hoy.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </article>
+
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h3>Personas sin marcacion hoy</h3>
+        <p class="muted">Esta lista ayuda a distinguir rapido quien todavia no tiene una marcacion valida en el dia.</p>
+      </div>
+      <span class="badge">{{ review.missing_rows|length }}</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Usuario</th><th>Estado</th><th>Que revisar</th></tr></thead>
+        <tbody>
+          {% for row in review.missing_rows %}
+          <tr>
+            <td>{{ row.user.username }}</td>
+            <td>{{ row.status }}</td>
+            <td>{{ row.next_action }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="3">Todos los usuarios activos ya tienen al menos una marcacion valida hoy.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </article>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h3>Marcaciones del dia</h3>
+      <p class="muted">Esta es la revision operativa principal. Desde aqui puedes revisar origen, observaciones y anular solo cuando el error sea real y el motivo quede explicado.</p>
+    </div>
+    <span class="badge">Hoy</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Hora</th><th>Usuario</th><th>Evento</th><th>Origen</th><th>Estado</th><th>Acciones o motivo</th></tr></thead>
+      <tbody>
+        {% for row in events %}
+        <tr>
+          <td>{{ row.ts.strftime('%H:%M') }}</td>
+          <td>{{ row.user.username }}</td>
+          <td>{{ 'Entrada' if row.event_type == 'IN' else 'Salida' }}</td>
+          <td>
+            {{ row.source }}
+            {% if row.device_label %}<br><span class="muted">{{ row.device_label }}</span>{% endif %}
+            {% if row.note %}<br><span class="muted">{{ row.note }}</span>{% endif %}
+          </td>
+          <td>{% if row.is_voided %}Anulada{% else %}Vigente{% endif %}</td>
+          <td>
+            {% if not row.is_voided %}
+            <form method="post" action="/attendance/{{ row.id }}/void" class="inline-form" data-confirm="Se anulara esta marcacion y quedara registrada la razon.">
+              <input type="hidden" name="year" value="{{ selected_year }}">
+              <input type="hidden" name="month" value="{{ selected_month }}">
+              <input type="text" name="reason" placeholder="Motivo visible de anulacion" required>
+              <button type="submit" class="danger">Anular</button>
+              <span class="muted">Evento de {{ row.user.username }}</span>
+            </form>
+            {% else %}
+            {{ row.void_reason or '-' }}
+            {% if row.voided_by_user or row.voided_at %}
+            <br><span class="muted">{% if row.voided_by_user %}Por {{ row.voided_by_user.username }}{% endif %}{% if row.voided_at %}{% if row.voided_by_user %} · {% endif %}{{ row.voided_at.strftime('%Y-%m-%d %H:%M') }}{% endif %}</span>
+            {% endif %}
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6">Sin marcaciones registradas hoy.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h3>Control del periodo</h3>
+        <p class="muted">Este bloque resume el mes en revision y deja a mano la navegacion, el cierre y el exporte sin competir con la operacion diaria.</p>
+      </div>
+      {% if summary.selected_closure %}
+      <span class="badge">Mes cerrado</span>
+      {% else %}
+      <span class="badge">Mes abierto</span>
+      {% endif %}
+    </div>
+    <p class="muted">Estas viendo {{ period.label }}.</p>
+    <div class="actions">
+      <a class="back-link" href="/attendance?year={{ period.prev_year }}&month={{ period.prev_month }}">Periodo anterior</a>
+      {% if not period.is_current_period %}
+      <a class="back-link" href="/attendance">Ir al actual</a>
+      {% endif %}
+      <a class="back-link" href="/attendance?year={{ period.next_year }}&month={{ period.next_month }}">Periodo siguiente</a>
+    </div>
+    <section class="stats-grid">
+      <article class="stat-card"><span>Marcaciones del periodo</span><strong>{{ summary.month_count }}</strong></article>
+      <article class="stat-card"><span>Anomalias abiertas</span><strong>{{ summary.anomaly_count }}</strong></article>
+      <article class="stat-card"><span>Anuladas del periodo</span><strong>{{ summary.month_voided }}</strong></article>
+      <article class="stat-card"><span>Personas con marcacion hoy</span><strong>{{ summary.today_marked_users }}</strong></article>
+    </section>
+    <form method="get" action="/attendance" class="form-grid">
+      <label>Anio<input type="number" name="year" value="{{ selected_year }}" required></label>
+      <label>Mes<input type="number" name="month" min="1" max="12" value="{{ selected_month }}" required></label>
+      <button type="submit" class="secondary">Ver periodo</button>
+    </form>
+    <p class="muted">
+      {% if summary.selected_closure %}
+      Este periodo ya fue cerrado{% if summary.selected_closure.closed_by_user %} por {{ summary.selected_closure.closed_by_user.username }}{% endif %}{% if summary.selected_closure.closed_at %} el {{ summary.selected_closure.closed_at.strftime('%Y-%m-%d %H:%M') }}{% endif %}. Puedes exportarlo y revisar anulaciones, pero no perder la referencia del mes activo.
+      {% else %}
+      Este periodo sigue abierto. Antes de cerrarlo, revisa anomalias, eventos anulados y la lista de personas sin marcacion o con secuencia incompleta.
+      {% endif %}
+    </p>
+    <form method="post" action="/attendance/closures" class="form-grid single" data-confirm="Se cerrara el periodo seleccionado para asistencia.">
+      <input type="hidden" name="year" value="{{ selected_year }}">
+      <input type="hidden" name="month" value="{{ selected_month }}">
+      <label>Notas del cierre<textarea name="notes" placeholder="Deja una nota clara sobre conciliacion, diferencias o criterio administrativo aplicado">{{ summary.selected_closure.notes if summary.selected_closure else '' }}</textarea></label>
+      <button type="submit">Cerrar periodo</button>
+    </form>
+  </article>
+
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h3>Anomalias abiertas del periodo</h3>
+        <p class="muted">Usa esta vista para revisar dias que no cierran bien y decidir si falta una marcacion o si corresponde una correccion administrativa.</p>
+      </div>
+      <span class="badge">{{ period.label }}</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Dia</th><th>Usuario</th><th>Diagnostico</th><th>Por que importa</th><th>Accion ahora</th></tr></thead>
+        <tbody>
+          {% for row in anomalies %}
+          <tr>
+            <td>{{ row.day }}</td>
+            <td>{{ row.user.username }}</td>
+            <td>{{ row.status }}</td>
+            <td>{{ row.detail }}</td>
+            <td>{{ row.next_action }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5">No hay anomalias abiertas en este periodo.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </article>
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h3>Eventos anulados y motivo</h3>
+        <p class="muted">La trazabilidad sigue visible para auditoria y revision del periodo, pero ya queda como soporte del seguimiento principal.</p>
+      </div>
+      <span class="badge">{{ recent_voided_events|length }} recientes</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Fecha</th><th>Usuario</th><th>Evento</th><th>Motivo</th><th>Trazabilidad</th></tr></thead>
+        <tbody>
+          {% for row in recent_voided_events %}
+          <tr>
+            <td>{{ row.ts.strftime('%Y-%m-%d %H:%M') }}</td>
+            <td>{{ row.user.username }}</td>
+            <td>{{ 'Entrada' if row.event_type == 'IN' else 'Salida' }}</td>
+            <td>{{ row.void_reason or '-' }}</td>
+            <td>{% if row.voided_by_user %}{{ row.voided_by_user.username }}{% else %}-{% endif %}{% if row.voided_at %} · {{ row.voided_at.strftime('%Y-%m-%d %H:%M') }}{% endif %}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5">No hay anulaciones en el periodo seleccionado.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </article>
+
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h3>Cierres registrados</h3>
+        <p class="muted">Historial util para reabrir contexto mensual y exportar cierres ya revisados.</p>
+      </div>
+      <span class="badge">Historial</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Periodo</th><th>Estado</th><th>Cerrado por</th><th>Acciones</th></tr></thead>
+        <tbody>
+          {% for row in closures %}
+          <tr>
+            <td>{{ row.year }}-{{ '%02d'|format(row.month) }}</td>
+            <td>{% if row.is_locked %}Cerrado{% else %}Abierto{% endif %}</td>
+            <td>{% if row.closed_by_user %}{{ row.closed_by_user.username }}{% else %}-{% endif %}{% if row.closed_at %}<br><span class="muted">{{ row.closed_at.strftime('%Y-%m-%d %H:%M') }}</span>{% endif %}</td>
+            <td><a href="/attendance?year={{ row.year }}&month={{ row.month }}">Abrir periodo</a> · <a href="/attendance/export?year={{ row.year }}&month={{ row.month }}">Exportar</a></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4">Sin cierres registrados.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </article>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h3>Actividad reciente del periodo</h3>
+      <p class="muted">Queda disponible como apoyo para seguimiento y contexto, sin competir con la revision diaria.</p>
+    </div>
+    <span class="badge">Secundario</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Fecha</th><th>Usuario</th><th>Evento</th><th>Origen</th><th>Estado</th></tr></thead>
+      <tbody>
+        {% for row in recent_period_events %}
+        <tr>
+          <td>{{ row.ts.strftime('%Y-%m-%d %H:%M') }}</td>
+          <td>{{ row.user.username }}</td>
+          <td>{{ 'Entrada' if row.event_type == 'IN' else 'Salida' }}</td>
+          <td>{{ row.source }}{% if row.device_label %}<br><span class="muted">{{ row.device_label }}</span>{% endif %}</td>
+          <td>{% if row.is_voided %}Anulada{% else %}Vigente{% endif %}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5">Sin eventos en el periodo seleccionado.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+<div hidden aria-hidden="true">Asistencia hoy</div>
+{% endblock %}

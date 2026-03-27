@@ -1,0 +1,196 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Mantenimiento</p>
+    <h2>{{ item.name }}</h2>
+    <p class="muted">{% if item.code %}{{ item.code }} - {% endif %}{{ status_label(item.asset_type) }} - {{ item.category or 'Sin categoria' }} - {{ 'Activo' if item.is_active else 'Inactivo' }}</p>
+  </div>
+  <div class="actions">
+    <a class="back-link" href="/maintenance/equipment">Volver a activos</a>
+    <a class="button" href="/maintenance/requests/new?equipment_id={{ item.id }}">Nueva solicitud</a>
+    {% if item.uses_hourmeter %}<a class="button secondary" href="/maintenance/equipment/{{ item.id }}/hourmeter">Registrar horometro</a>{% endif %}
+    <a class="button secondary" href="/maintenance/equipment/{{ item.id }}/plans/new">Nuevo plan preventivo</a>
+    <a class="button secondary" href="/maintenance/equipment/{{ item.id }}/edit">Editar</a>
+    <form method="post" action="/maintenance/equipment/{{ item.id }}/toggle" class="inline-form" data-confirm="Se actualizara el estado operativo del activo.">
+      <button type="submit">{{ 'Desactivar' if item.is_active else 'Reactivar' }}</button>
+    </form>
+  </div>
+</section>
+
+<section class="stats-grid">
+  <article class="stat-card"><span>Solicitudes</span><strong>{{ summary.request_count }}</strong></article>
+  <article class="stat-card"><span>Abiertas o en curso</span><strong>{{ summary.open_count }}</strong></article>
+  <article class="stat-card"><span>Preventivos activos</span><strong>{{ summary.active_plan_count }}</strong></article>
+  <article class="stat-card"><span>Preventivos vencidos</span><strong>{{ summary.overdue_plan_count }}</strong></article>
+  <article class="stat-card"><span>Proximos por fecha</span><strong>{{ summary.upcoming_date_count }}</strong></article>
+  <article class="stat-card"><span>Proximos por horas</span><strong>{{ summary.upcoming_hourmeter_count }}</strong></article>
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <h3>Ficha del activo</h3>
+    <div class="info-grid">
+      <div class="info-pair"><span class="detail-label">Tipo</span><strong class="detail-value">{{ status_label(item.asset_type) }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Estrategia</span><strong class="detail-value">{{ status_label(item.maintenance_strategy) }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Usa horometro</span><strong class="detail-value">{{ 'Si' if item.uses_hourmeter else 'No' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Horometro actual</span><strong class="detail-value">{% if item.current_hourmeter is not none %}{{ item.current_hourmeter }} h{% else %}-{% endif %}</strong></div>
+      <div class="info-pair"><span class="detail-label">Ubicacion</span><strong class="detail-value">{{ item.location or '-' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Marca</span><strong class="detail-value">{{ item.brand or '-' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Modelo</span><strong class="detail-value">{{ item.model or '-' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Serie</span><strong class="detail-value">{{ item.serial_no or '-' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Notas</span><strong class="detail-value">{{ item.notes or '-' }}</strong></div>
+    </div>
+  </article>
+  <article class="card">
+    <h3>Contexto preventivo</h3>
+    <ul class="helper-list">
+      <li>{{ summary.active_plan_count }} plan(es) preventivos activos sobre este activo.</li>
+      <li>{{ summary.overdue_plan_count }} plan(es) ya vencidos o pasados del umbral.</li>
+      <li>{{ summary.upcoming_date_count }} plan(es) por fecha requieren seguimiento cercano.</li>
+      <li>{{ summary.upcoming_hourmeter_count }} plan(es) por horas se acercan al umbral.</li>
+      <li>{% if next_due_plan %}Proximo control: {{ next_due_plan.plan.name }} - {{ next_due_plan.due_state.label }}.{% else %}Todavia no hay planes preventivos activos configurados.{% endif %}</li>
+    </ul>
+  </article>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h3>Planes preventivos</h3>
+      <p class="muted">Ejecuta el plan y el modulo recalcula automaticamente el siguiente vencimiento.</p>
+    </div>
+    <a class="button secondary" href="/maintenance/preventive">Ver listado preventivo</a>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Plan</th><th>Tipo</th><th>Ultimo servicio</th><th>Proximo vencimiento</th><th>Estado</th><th>Acciones</th></tr></thead>
+      <tbody>
+        {% for row in plan_rows %}
+        <tr>
+          <td>{{ row.plan.name }}<div class="muted">{% if row.plan.plan_type == 'date' %}Cada {{ row.plan.interval_days }} dia(s){% else %}Cada {{ row.plan.interval_hours }} h{% endif %}</div></td>
+          <td>{{ status_label(row.plan.plan_type) }}</td>
+          <td>{% if row.plan.plan_type == 'date' %}{{ row.plan.last_service_date or '-' }}{% else %}{% if row.plan.last_service_hourmeter is not none %}{{ row.plan.last_service_hourmeter }} h{% else %}-{% endif %}{% endif %}</td>
+          <td>{% if row.plan.plan_type == 'date' %}{{ row.plan.next_due_date or '-' }}{% else %}{% if row.plan.next_due_hourmeter is not none %}{{ row.plan.next_due_hourmeter }} h{% else %}-{% endif %}{% endif %}</td>
+          <td>{{ row.due_state.label }}</td>
+          <td>
+            <form method="post" action="/maintenance/plans/{{ row.plan.id }}/execute" class="inline-form" data-confirm="Se registrara la ejecucion del plan preventivo.">
+              <input type="hidden" name="return_to" value="/maintenance/equipment/{{ item.id }}">
+              <button type="submit">Ejecutar</button>
+            </form>
+            <a href="/maintenance/plans/{{ row.plan.id }}/edit">Editar</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6">Este activo aun no tiene planes preventivos activos.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% if item.uses_hourmeter %}
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h3>Lecturas de horometro</h3>
+      <p class="muted">Registro manual de lecturas para activos controlados por horas.</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Fecha</th><th>Lectura</th><th>Nota</th><th>Usuario</th></tr></thead>
+      <tbody>
+        {% for reading in hourmeter_rows %}
+        <tr>
+          <td>{{ reading.recorded_at.strftime('%Y-%m-%d %H:%M') }}</td>
+          <td>{{ reading.reading_value }} h</td>
+          <td>{{ reading.note or '-' }}</td>
+          <td>{{ reading.user.username if reading.user else '-' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4">Sin lecturas registradas todavia.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h3>Solicitudes abiertas</h3>
+      <p class="muted">Prioriza aqui lo que sigue pendiente sobre este activo.</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Solicitud</th><th>Estado</th><th>Atencion</th><th>Prioridad</th><th>Asignado</th><th>Fecha objetivo</th></tr></thead>
+      <tbody>
+        {% for row in open_request_rows %}
+        <tr>
+          <td><a href="/maintenance/requests/{{ row.request.id }}">{{ row.request.title }}</a></td>
+          <td><span class="status-badge status-{{ row.request.status }}">{{ status_label(row.request.status) }}</span></td>
+          <td>{{ status_label(row.request.service_mode) }}{% if row.request.service_mode == 'external' and row.request.external_vendor_name %}<div class="muted">{{ row.request.external_vendor_name }}</div>{% endif %}</td>
+          <td>{{ status_label(row.request.priority) }}</td>
+          <td>{{ row.request.assigned_to_user.username if row.request.assigned_to_user else 'Sin asignar' }}</td>
+          <td>{% if row.request.target_date %}{{ row.request.target_date }}<div class="muted">{{ row.due_state.label }}</div>{% else %}-{% endif %}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6">Este activo no tiene solicitudes abiertas en este momento.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h3>Solicitudes recientes</h3>
+      <p class="muted">Mantiene visible el contexto correctivo reciente junto al preventivo.</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Solicitud</th><th>Estado</th><th>Atencion</th><th>Prioridad</th><th>Reportada</th><th>Cierre</th></tr></thead>
+      <tbody>
+        {% for row in request_rows[:8] %}
+        <tr>
+          <td><a href="/maintenance/requests/{{ row.request.id }}">{{ row.request.title }}</a><div class="muted">#{{ row.request.id }}</div></td>
+          <td><span class="status-badge status-{{ row.request.status }}">{{ status_label(row.request.status) }}</span></td>
+          <td>{{ status_label(row.request.service_mode) }}{% if row.request.service_mode == 'external' and row.request.external_vendor_name %}<div class="muted">{{ row.request.external_vendor_name }}</div>{% endif %}</td>
+          <td>{{ status_label(row.request.priority) }}</td>
+          <td>{{ row.request.reported_at.strftime('%Y-%m-%d %H:%M') }}</td>
+          <td>{% if row.request.closed_at %}{{ row.request.closed_at.strftime('%Y-%m-%d %H:%M') }}{% else %}-{% endif %}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6">Este activo aun no tiene solicitudes registradas.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head"><div><h3>Historial tecnico</h3><p class="muted">Eventos correctivos y preventivos visibles desde la ficha del activo.</p></div></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Fecha</th><th>Evento</th><th>Detalle</th><th>Usuario</th></tr></thead>
+      <tbody>
+        {% for row in event_rows %}
+        <tr>
+          <td>{{ row.event.occurred_at.strftime('%Y-%m-%d %H:%M') }}</td>
+          <td>{{ row.event_label }}</td>
+          <td>{% if row.event.request_id %}<a href="/maintenance/requests/{{ row.event.request_id }}">Solicitud #{{ row.event.request_id }}</a> - {% endif %}{{ row.event.detail }}</td>
+          <td>{{ row.event.user.username if row.event.user else '-' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4">Sin eventos registrados todavia.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

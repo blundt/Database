@@ -1,0 +1,145 @@
+{% extends 'base.html' %}
+{% block content %}
+{% set current_project_id = item.project_id if item else selected_project_id %}
+{% set current_type = item.type if item else (selected_type or 'expense') %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Finanzas</p>
+    <h2>{{ 'Editar movimiento' if item else 'Nuevo movimiento' }}</h2>
+    <p class="muted">Registra el movimiento con el contexto suficiente para decidir despues pago, respaldo y conciliacion sin abrir otras planillas.</p>
+  </div>
+  <a class="back-link" href="{% if item %}/finance/{{ item.id }}{% else %}/finance{% endif %}">Volver</a>
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <form method="post" class="form-shell">
+      <div class="context-banner">
+        <strong>{% if item %}Movimiento #{{ item.id }}{% else %}Movimiento nuevo{% endif %}</strong>
+        <span class="muted">Los respaldos se suben en el detalle despues de guardar el movimiento.</span>
+      </div>
+
+      <section class="form-section">
+        <div>
+          <h3>Clasificacion</h3>
+          <p class="form-hint">Define primero el tipo, el estado contable y el proyecto que absorbe el impacto.</p>
+        </div>
+        <div class="field-grid two">
+          <label>Tipo
+            <select name="type" required>
+              {% for row in finance_types %}
+              <option value="{{ row }}" {% if current_type == row %}selected{% endif %}>{{ status_label(row) }}</option>
+              {% endfor %}
+            </select>
+            <span class="form-hint">Gasto o ingreso, segun su impacto en caja.</span>
+          </label>
+          <label>Estado contable
+            <select name="status" required>
+              {% for row in finance_statuses %}
+              <option value="{{ row }}" {% if item and item.status == row %}selected{% elif not item and row == 'draft' %}selected{% endif %}>{{ status_label(row) }}</option>
+              {% endfor %}
+            </select>
+            <span class="form-hint">Usa borrador mientras aun falten validaciones o respaldos clave.</span>
+          </label>
+        </div>
+        <div class="field-grid two">
+          <label>Proyecto asociado
+            <select name="project_id">
+              <option value="">Sin proyecto especifico</option>
+              {% for row in projects %}
+              <option value="{{ row.id }}" {% if current_project_id == row.id %}selected{% endif %}>{{ row.name }} / {{ row.client.name if row.client else '-' }}</option>
+              {% endfor %}
+            </select>
+            <span class="form-hint">Muy util para entender que proyecto consume mas gasto.</span>
+          </label>
+          <label>Categoria
+            <input type="text" name="category" value="{{ item.category if item else '' }}" list="finance-categories" placeholder="Compras, servicios, operacion...">
+            <datalist id="finance-categories">
+              {% for row in categories %}<option value="{{ row.name }}"></option>{% endfor %}
+            </datalist>
+            <span class="form-hint">Usa una categoria consistente para reportes y filtros.</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <div>
+          <h3>Monto y pago</h3>
+          <p class="form-hint">Estos datos sostienen la lectura de pagos pendientes y conciliacion.</p>
+        </div>
+        <div class="field-grid three">
+          <label>Fecha del movimiento
+            <input type="date" name="txn_date" value="{{ item.date if item else '' }}" required>
+            <span class="form-hint">Fecha operativa del gasto o ingreso.</span>
+          </label>
+          <label>Monto
+            <input type="number" step="0.01" min="0.01" name="amount" value="{{ item.amount if item else '' }}" required placeholder="150000">
+            <span class="form-hint">Ingresa el monto total del movimiento.</span>
+          </label>
+          <label>Moneda
+            <input type="text" name="currency" value="{{ item.currency if item else 'CLP' }}" required maxlength="8" placeholder="CLP">
+            <span class="form-hint">Codigo corto de moneda.</span>
+          </label>
+        </div>
+        <div class="field-grid three">
+          <label>Estado de pago
+            <select name="payment_status" required>
+              {% for row in payment_statuses %}
+              <option value="{{ row }}" {% if item and item.payment_status == row %}selected{% elif not item and row == 'unpaid' %}selected{% endif %}>{{ status_label(row) }}</option>
+              {% endfor %}
+            </select>
+            <span class="form-hint">Usa pagado solo cuando ya exista pago real.</span>
+          </label>
+          <label>Fecha y hora de pago
+            <input type="datetime-local" name="paid_at" value="{{ item.paid_at.strftime('%Y-%m-%dT%H:%M') if item and item.paid_at else '' }}">
+            <span class="form-hint">Deja vacio si el pago aun no ocurre.</span>
+          </label>
+          <label>Referencia de pago
+            <input type="text" name="payment_reference" value="{{ item.payment_reference if item else '' }}" placeholder="Transferencia, OC, folio...">
+            <span class="form-hint">Visible para conciliacion y auditoria.</span>
+          </label>
+        </div>
+        <label class="checkbox-field">
+          <input type="checkbox" name="is_reconciled" {% if item and item.is_reconciled %}checked{% endif %}>
+          <span>
+            <strong>Marcar como conciliado</strong>
+            <small class="form-hint">Activalo solo cuando ya exista validacion bancaria o documental.</small>
+          </span>
+        </label>
+      </section>
+
+      <section class="form-section">
+        <div>
+          <h3>Contexto operativo</h3>
+          <p class="form-hint">Debe permitir entender el movimiento incluso fuera del detalle del proyecto o de la compra.</p>
+        </div>
+        <div class="field-grid two">
+          <label>Proveedor o contraparte
+            <input type="text" name="vendor_name" value="{{ item.vendor_name if item else '' }}" placeholder="Nombre proveedor o cliente">
+            <span class="form-hint">Quien emite o recibe el movimiento.</span>
+          </label>
+          <label>Descripcion operativa
+            <textarea name="description" placeholder="Motivo del gasto o ingreso, servicio recibido o contexto de la transaccion">{{ item.description if item else '' }}</textarea>
+            <span class="form-hint">Debe ayudar a decidir si falta respaldo, pago o contabilizacion.</span>
+          </label>
+        </div>
+      </section>
+
+      <div class="form-actions">
+        <a class="button secondary" href="{% if item %}/finance/{{ item.id }}{% else %}/finance{% endif %}">Cancelar</a>
+        <button type="submit">{{ 'Guardar cambios' if item else 'Crear movimiento' }}</button>
+      </div>
+    </form>
+  </article>
+
+  <article class="card">
+    <h3>Criterio de carga</h3>
+    <ul class="helper-list">
+      <li>Deja el movimiento en borrador si aun faltan validaciones o respaldo documental.</li>
+      <li>Marca pago realizado solo cuando exista pago real y, de ser posible, su referencia.</li>
+      <li>Usa conciliado para control efectivo, no como promesa de revision futura.</li>
+      <li>Si el movimiento viene de una compra aprobada, respeta proyecto, proveedor y descripcion para mantener la trazabilidad.</li>
+    </ul>
+  </article>
+</section>
+{% endblock %}

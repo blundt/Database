@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Inventario</p>
+    <h2>Stock global</h2>
+    <p class="muted">Vista operativa minima del inventario activo. El saldo se calcula desde movimientos trazables.</p>
+  </div>
+  <div class="actions">
+    <a class="button secondary" href="/inventory/reorder">Reposicion</a>
+    <a class="button secondary" href="/materials">Ver materiales</a>
+  </div>
+</section>
+
+<section class="stats-grid">
+  <article class="stat-card"><span>Items inventariables</span><strong>{{ summary.stock_items }}</strong></article>
+  <article class="stat-card"><span>Bajo stock</span><strong>{{ summary.low_stock_count }}</strong><small class="muted">Incluye minimos y reorden</small></article>
+  <article class="stat-card"><span>Criticos</span><strong>{{ summary.critical_count }}</strong><small class="muted">En o bajo stock minimo</small></article>
+</section>
+
+<section class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Material</th><th>Saldo actual</th><th>Unidad</th><th>Stock minimo</th><th>Punto pedido</th><th>Estado</th><th>Movimientos</th><th>Acciones</th></tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td>{{ row.material.name }}</td>
+          <td>{{ row.current_stock }}</td>
+          <td>{{ row.material.unit }}</td>
+          <td>{{ row.material.min_stock }}</td>
+          <td>{{ row.material.reorder_point }}</td>
+          <td>{{ row.status.label }}</td>
+          <td>{{ row.movement_count }}</td>
+          <td class="actions table-actions"><a href="/inventory/{{ row.material.id }}">Abrir</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8">No hay materiales inventariables activos.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

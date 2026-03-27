@@ -1,0 +1,5 @@
+﻿{% extends 'base.html' %}
+{% block content %}
+<section class="page-head"><div><h2>Admin Tools</h2></div><a class="button" href="/tools/admin/new">Nuevo tool</a></section>
+<section class="card"><table><thead><tr><th>Key</th><th>Nombre</th><th>Webhook</th><th>Habilitado</th><th>Acciones</th></tr></thead><tbody>{% for row in items %}<tr><td>{{ row.key }}</td><td>{{ row.name }}</td><td>{{ row.n8n_webhook_path }}</td><td>{{ 'Si' if row.is_enabled else 'No' }}</td><td><a href="/tools/admin/{{ row.id }}/edit">Editar</a></td></tr>{% else %}<tr><td colspan="5">Sin tools.</td></tr>{% endfor %}</tbody></table></section>
+{% endblock %}

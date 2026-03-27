@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="card narrow">
+  <form method="post" class="form-shell">
+    <div class="context-banner">
+      <strong>{{ plan.name if plan else 'Nuevo plan preventivo' }}</strong>
+      <span class="muted">Activo: {{ item.name }}{% if item.uses_hourmeter %} - horometro actual {{ item.current_hourmeter if item.current_hourmeter is not none else 'sin lectura' }}{% endif %}</span>
+    </div>
+    {% set source = form_item if form_item else plan %}
+    <section class="form-section">
+      <div class="field-grid two">
+        <label>Nombre del plan
+          <input type="text" name="name" value="{{ source.name if source else '' }}" required maxlength="255">
+        </label>
+        <label>Tipo de plan
+          {% set current_plan_type = source.plan_type if source else 'date' %}
+          <select name="plan_type">
+            {% for value in plan_types %}
+            <option value="{{ value }}" {% if value == current_plan_type %}selected{% endif %}>{{ status_label(value) }}</option>
+            {% endfor %}
+          </select>
+        </label>
+      </div>
+      <div class="field-grid two">
+        <label>Intervalo en dias
+          <input type="number" min="1" step="1" name="interval_days" value="{{ source.interval_days if source and source.interval_days is not none else '' }}">
+        </label>
+        <label>Fecha base ultimo servicio
+          <input type="date" name="last_service_date" value="{{ source.last_service_date.isoformat() if source and source.last_service_date else '' }}">
+        </label>
+      </div>
+      <div class="field-grid two">
+        <label>Intervalo en horas
+          <input type="number" min="0.01" step="0.01" name="interval_hours" value="{{ source.interval_hours if source and source.interval_hours is not none else '' }}">
+        </label>
+        <label>Lectura base ultimo servicio
+          <input type="number" min="0.01" step="0.01" name="last_service_hourmeter" value="{{ source.last_service_hourmeter if source and source.last_service_hourmeter is not none else '' }}">
+        </label>
+      </div>
+      <label class="checkbox-row">
+        <input type="checkbox" name="is_active" {% if source is none or source.is_active %}checked{% endif %}>
+        <span>Plan activo</span>
+      </label>
+      <label>Notas
+        <textarea name="notes" placeholder="Alcance corto del preventivo">{{ source.notes if source else '' }}</textarea>
+      </label>
+      <p class="muted">Usa dias solo para planes por fecha y horas solo para planes por horometro.</p>
+    </section>
+    <div class="form-actions">
+      <a class="button secondary" href="/maintenance/equipment/{{ item.id }}">Cancelar</a>
+      <button type="submit">Guardar plan</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="card narrow">
+  <form method="post" class="form-shell">
+    <div class="context-banner">
+      <strong>Registrar horometro</strong>
+      <span class="muted">{{ item.name }}{% if item.current_hourmeter is not none %} - lectura actual {{ item.current_hourmeter }} h{% endif %}</span>
+    </div>
+    <section class="form-section">
+      <label>Lectura actualizada
+        <input type="number" step="0.01" min="0.01" name="reading_value" value="{{ form_item.reading_value if form_item else '' }}" required>
+      </label>
+      <label>Nota
+        <textarea name="note" placeholder="Comentario breve de la lectura">{{ form_item.note if form_item else '' }}</textarea>
+      </label>
+    </section>
+    <div class="form-actions">
+      <a class="button secondary" href="/maintenance/equipment/{{ item.id }}">Cancelar</a>
+      <button type="submit">Guardar lectura</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

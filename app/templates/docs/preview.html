@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="page-head docs-preview-head">
+  <div>
+    <h2>Previsualizacion</h2>
+    <p class="muted">{{ item.title }}</p>
+  </div>
+  <div class="actions">
+    <a class="back-link" href="/docs/{{ item.id }}">Volver al detalle</a>
+    <a class="button secondary" href="/docs/{{ item.id }}/file" target="_blank" rel="noopener">Abrir archivo</a>
+    <a class="button" href="/docs/{{ item.id }}/download">Descargar</a>
+  </div>
+</section>
+
+<section class="grid two docs-preview-layout">
+  <article class="card docs-preview-surface">
+    <div class="card-head">
+      <div>
+        <h3>Vista previa</h3>
+        <p class="muted">{{ format_labels.get(item.file_format, item.file_format|upper) }} / {{ item.original_filename }}</p>
+      </div>
+    </div>
+
+    {% if item.file_format == 'pdf' %}
+    <div class="docs-preview-frame-wrap">
+      <iframe class="docs-preview-frame" src="{{ preview_url }}#view=FitH" title="Previsualizacion PDF de {{ item.title }}"></iframe>
+    </div>
+    {% else %}
+    <div class="docs-preview-empty">
+      <strong>Previsualizacion CAD no disponible en esta etapa.</strong>
+      <p class="muted">Puedes revisar la metadata del documento aqui mismo y usar la descarga para abrir el DWG en una herramienta compatible.</p>
+      <div class="actions docs-preview-empty-actions">
+        <a class="button" href="/docs/{{ item.id }}/download">Descargar DWG</a>
+        <a class="button secondary" href="/docs/{{ item.id }}/file" target="_blank" rel="noopener">Intentar abrir archivo</a>
+      </div>
+    </div>
+    {% endif %}
+  </article>
+
+  <article class="card docs-preview-meta">
+    <h3>Documento</h3>
+    <div class="info-grid">
+      <div class="info-pair"><span class="detail-label">Proyecto</span><strong class="detail-value">{{ item.project.name if item.project else 'Sin proyecto' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Familia</span><strong class="detail-value">{{ family_labels.get(item.family, item.family) }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Tipo</span><strong class="detail-value">{{ doc_type_labels.get(item.doc_type, item.doc_type) }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Estado</span><strong class="detail-value">{{ status_labels.get(item.status, item.status) }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Uso</span><strong class="detail-value">{{ usage_labels.get(item.usage, item.usage) }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Visible en taller</span><strong class="detail-value">{{ 'Si' if item.visible_in_workshop else 'No' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Archivo</span><strong class="detail-value">{{ item.original_filename }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Tamano</span><strong class="detail-value">{{ item.size_bytes }} bytes</strong></div>
+      <div class="info-pair"><span class="detail-label">Cargado por</span><strong class="detail-value">{{ item.uploaded_by_user.username if item.uploaded_by_user else '-' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Fecha</span><strong class="detail-value">{{ item.created_at.strftime('%Y-%m-%d %H:%M') if item.created_at else '-' }}</strong></div>
+    </div>
+    <section class="docs-preview-description">
+      <h4>Descripcion</h4>
+      <p>{{ item.description or 'Sin descripcion.' }}</p>
+    </section>
+  </article>
+</section>
+{% endblock %}

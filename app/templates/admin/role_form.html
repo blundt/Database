@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="card">
+  <div class="actions">
+    <a class="link-button{% if current_path == '/admin' or current_path == '/admin/summary' %} is-active{% endif %}" href="/admin/summary">Resumen</a>
+    <a class="link-button{% if current_path.startswith('/admin/users') %} is-active{% endif %}" href="/admin/users">Usuarios</a>
+    <a class="link-button{% if current_path.startswith('/admin/roles') %} is-active{% endif %}" href="/admin/roles">Roles</a>
+    <a class="link-button{% if current_path == '/admin/audit' %} is-active{% endif %}" href="/admin/audit">Auditoria</a>
+    <a class="link-button{% if current_path == '/admin/settings' %} is-active{% endif %}" href="/admin/settings">Parametros</a>
+  </div>
+</section>
+<section class="page-head"><div><h2>{{ 'Editar rol' if item else 'Nuevo rol' }}</h2><p class="muted">Define un nombre claro y una descripcion breve antes de ajustar permisos.</p></div><a class="link-button" href="/admin/roles">Volver a roles</a></section>
+<section class="card narrow">
+  {% if item and item.id %}<p class="muted">Uso actual: {{ role_summary.users_total }} usuarios asignados | {{ role_summary.users_active }} activos | {{ role_summary.permissions_total }} permisos.</p>{% else %}<p class="muted">Los permisos se gestionan despues de guardar el rol.</p>{% endif %}
+  <form method="post" class="form-grid single">
+    <label>Nombre del rol<input type="text" name="name" value="{{ item.name if item else '' }}" required maxlength="100" placeholder="Ej: Supervisor taller"></label>
+    <label>Descripcion<textarea name="description" rows="4" placeholder="Describe el alcance operativo de este rol.">{{ item.description if item else '' }}</textarea></label>
+    <div class="actions"><button type="submit">Guardar rol</button>{% if item and item.id %}<a class="link-button" href="/admin/roles/{{ item.id }}/permissions">Ir a permisos</a>{% endif %}</div>
+  </form>
+</section>
+{% endblock %}

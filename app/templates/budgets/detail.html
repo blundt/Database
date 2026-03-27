@@ -1,0 +1,201 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Presupuesto</p>
+    <h2>{{ item.title }}</h2>
+    <p class="muted">{{ item.project.client.name }} / {{ item.project.name }}</p>
+  </div>
+  <div class="actions">
+    <a class="back-link" href="/projects/{{ item.project_id }}">Volver al proyecto</a>
+    <a class="button" href="/budgets/{{ item.id }}/chapters/new">Nuevo capitulo</a>
+    <a class="button secondary" href="/budgets/{{ item.id }}/edit">Editar</a>
+    <a class="button secondary" href="/budgets/{{ item.id }}/export/pdf">PDF</a>
+    <a class="button secondary" href="/budgets/{{ item.id }}/export/xlsx">Excel</a>
+    <form method="post" action="/budgets/{{ item.id }}/duplicate" class="inline-form" data-confirm="Se creara una copia completa de este presupuesto."><button type="submit">Duplicar</button></form>
+  </div>
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h3>Identidad y estado</h3>
+        <p class="muted">Contexto minimo para ubicar rapido este presupuesto dentro del proyecto.</p>
+      </div>
+      <span class="status-badge status-{{ item.status }}">{{ status_label(item.status) }}</span>
+    </div>
+    <div class="info-grid">
+      <div class="info-pair"><span class="detail-label">Cliente</span><strong class="detail-value">{{ item.project.client.name }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Proyecto</span><strong class="detail-value">{{ item.project.name }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Creado</span><strong class="detail-value">{{ item.created_at.strftime('%Y-%m-%d') }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Capitulos</span><strong class="detail-value">{{ summary.chapter_count }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Items</span><strong class="detail-value">{{ summary.item_count }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Ultimo snapshot</span><strong class="detail-value">{{ latest_snapshot.created_at.strftime('%Y-%m-%d %H:%M') if latest_snapshot else 'Sin snapshot' }}</strong></div>
+    </div>
+  </article>
+
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h3>Lectura economica</h3>
+        <p class="muted">Primero costo tecnico, luego margen comercial y total final.</p>
+      </div>
+      <span class="badge">{{ totals.currency }}</span>
+    </div>
+    <div class="kpi-row">
+      <article class="detail-item">
+        <span class="detail-label">Total base</span>
+        <strong class="detail-value">{{ totals.grand_base }}</strong>
+      </article>
+      <article class="detail-item">
+        <span class="detail-label">Margen comercial</span>
+        <strong class="detail-value">{{ totals.grand_markup }}</strong>
+        <small class="muted">{{ totals.markup_pct }}%</small>
+      </article>
+      <article class="detail-item">
+        <span class="detail-label">Total final</span>
+        <strong class="detail-value">{{ totals.grand_total }}</strong>
+      </article>
+    </div>
+    <div class="stack-sm">
+      {% for row in composition_rows %}
+      <div class="summary-strip">
+        <div class="section-head">
+          <div>
+            <strong>{{ row.label }}</strong>
+            <p class="muted">{{ row.share_pct }}% del costo base</p>
+          </div>
+          <strong>{{ row.subtotal }}</strong>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </article>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h3>Capitulos del presupuesto</h3>
+      <p class="muted">Centro operativo para entrar a trabajar, revisar peso economico y detectar lo pendiente.</p>
+    </div>
+    <a class="button small" href="/budgets/{{ item.id }}/chapters/new">Agregar capitulo</a>
+  </div>
+  <div class="stack-sm">
+    {% for row in chapter_rows %}
+    <div class="summary-strip">
+      <div class="section-head">
+        <div>
+          <strong><a href="/chapters/{{ row.chapter.id }}">{{ row.chapter.order_no }}. {{ row.chapter.name }}</a></strong>
+          <p class="muted">{{ row.line_count }} items / {{ row.chapter.duration_days or '-' }} dias / {{ row.chapter.crew_size or '-' }} dotacion / {{ row.share_pct }}% del total</p>
+          <p class="muted">{% if row.empty_categories %}Pendiente: {{ row.empty_categories|join(', ') }}{% else %}Cobertura de costos completa{% endif %}</p>
+        </div>
+        <div class="actions table-actions">
+          <div>
+            <strong>{{ row.totals.total_final }}</strong>
+            <div class="muted">Base {{ row.totals.total_base }} + margen {{ row.markup_amount }}</div>
+          </div>
+          <a href="/chapters/{{ row.chapter.id }}#section-{{ row.next_cost_category }}">{{ row.action_label }}</a>
+          <a href="/chapters/{{ row.chapter.id }}/edit">Editar</a>
+          <form method="post" action="/chapters/{{ row.chapter.id }}/delete" class="inline-form" data-confirm="Se eliminara este capitulo del presupuesto."><button type="submit">Eliminar</button></form>
+        </div>
+      </div>
+    </div>
+    {% else %}
+    <p class="list-empty">Sin capitulos cargados todavia.</p>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="grid two">
+  {% set checklist = namespace(pending=0, done=0) %}
+  {% for check in readiness_checks %}
+    {% if check.done %}
+      {% set checklist.done = checklist.done + 1 %}
+    {% else %}
+      {% set checklist.pending = checklist.pending + 1 %}
+    {% endif %}
+  {% endfor %}
+  <details class="card">
+    <summary class="section-head" style="cursor:pointer;">
+      <div>
+        <h3>Checklist de cierre</h3>
+        <p class="muted">{{ checklist.pending }} pendientes / {{ checklist.done }} resueltos</p>
+      </div>
+      <span class="badge">Ver detalle</span>
+    </summary>
+    <div class="stack-sm">
+      {% for check in readiness_checks %}
+      <div class="summary-strip">
+        <strong>{{ check.label }}</strong>
+        <p class="muted">{{ 'OK' if check.done else 'Pendiente' }} - {{ check.detail }}</p>
+      </div>
+      {% endfor %}
+    </div>
+    <ul class="helper-list">
+      {% for note in next_steps %}
+      <li>{{ note }}</li>
+      {% else %}
+      <li>El presupuesto ya tiene base suficiente para seguimiento regular.</li>
+      {% endfor %}
+    </ul>
+  </details>
+
+  <details class="card">
+    <summary class="section-head" style="cursor:pointer;">
+      <div>
+        <h3>Trazabilidad reciente</h3>
+        <p class="muted">{{ snapshot_rows|length }} snapshots para comparar cambios</p>
+      </div>
+      <span class="badge">Ver historial</span>
+    </summary>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Fecha</th><th>Estado</th><th>Capitulos</th><th>Total</th><th>Delta</th></tr></thead>
+        <tbody>
+          {% for row in snapshot_rows %}
+          <tr>
+            <td>{{ row.snapshot.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+            <td>{{ status_label(row.status) }}</td>
+            <td>{{ row.chapter_count }}</td>
+            <td>{{ row.total }}</td>
+            <td>{% if row.delta is not none %}{{ '+' if row.delta > 0 else '' }}{{ row.delta }}{% else %}-{% endif %}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5">Sin snapshots todavia.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+</section>
+
+{% if related_budget_rows %}
+<details class="card">
+  <summary class="section-head" style="cursor:pointer;">
+    <div>
+      <h3>Otras versiones del proyecto</h3>
+      <p class="muted">{{ related_budget_rows|length }} referencias para comparar alternativas o historico</p>
+    </div>
+    <span class="badge">Ver versiones</span>
+  </summary>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Presupuesto</th><th>Estado</th><th>Capitulos</th><th>Total final</th><th>Creado</th></tr></thead>
+      <tbody>
+        {% for row in related_budget_rows %}
+        <tr>
+          <td><a href="/budgets/{{ row.budget.id }}">{{ row.budget.title }}</a></td>
+          <td><span class="status-badge status-{{ row.budget.status }}">{{ status_label(row.budget.status) }}</span></td>
+          <td>{{ row.chapter_count }}</td>
+          <td>{{ row.totals.grand_total }} {{ row.totals.currency }}</td>
+          <td>{{ row.budget.created_at.strftime('%Y-%m-%d') }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</details>
+{% endif %}
+{% endblock %}

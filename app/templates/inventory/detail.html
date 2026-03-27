@@ -1,0 +1,162 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Inventario</p>
+    <h2>{{ item.name }}</h2>
+    <p class="muted">Material #{{ item.id }} - {{ item.unit }} - {{ status.label }}</p>
+  </div>
+  <div class="actions">
+    <a class="back-link" href="/inventory">Volver a inventario</a>
+    <a class="button secondary" href="/materials/{{ item.id }}/edit">Editar material</a>
+  </div>
+</section>
+
+<section class="stats-grid">
+  <article class="stat-card"><span>Saldo actual</span><strong>{{ summary.current_stock }}</strong><small class="muted">{{ item.unit }}</small></article>
+  <article class="stat-card"><span>Stock minimo</span><strong>{{ summary.min_stock }}</strong><small class="muted">Critico desde este umbral</small></article>
+  <article class="stat-card"><span>Punto pedido</span><strong>{{ summary.reorder_point }}</strong><small class="muted">Alerta preventiva</small></article>
+  <article class="stat-card"><span>Movimientos</span><strong>{{ summary.movement_count }}</strong><small class="muted">{% if summary.last_movement_at %}Ultimo {{ summary.last_movement_at }}{% else %}Sin movimientos{% endif %}</small></article>
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <div class="context-banner">
+      <strong>{{ status.label }}</strong>
+      <span class="muted">El saldo visible se deriva solo desde movimientos registrados.</span>
+    </div>
+    <div class="info-grid">
+      <div class="info-pair"><span class="detail-label">Material</span><strong class="detail-value">{{ item.name }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Unidad</span><strong class="detail-value">{{ item.unit }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Costo referencia</span><strong class="detail-value">{{ item.unit_cost }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Activo</span><strong class="detail-value">{{ 'Si' if item.is_active else 'No' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Notas</span><strong class="detail-value">{{ item.notes or '-' }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Estado stock</span><strong class="detail-value">{{ status.label }}</strong></div>
+    </div>
+  </article>
+  <article class="card">
+    <h3>Primer uso</h3>
+    <ul class="helper-list">
+      <li>Si es la primera vez que usas este material, carga el stock inicial con "Entrada manual".</li>
+      <li>Los minimos y el punto de pedido se definen en "Editar material".</li>
+      <li>Toda variacion de stock crea un movimiento auditable y el saldo siempre se calcula desde ese historial.</li>
+    </ul>
+  </article>
+</section>
+
+<section class="grid three">
+  <article class="card">
+    <h3>Entrada manual</h3>
+    <form method="post" action="/inventory/{{ item.id }}/movements/in" class="form-grid single">
+      <label>Cantidad
+        <input type="number" step="0.01" min="0.01" name="qty" required>
+      </label>
+      <label>Nota
+        <textarea name="reference_note" placeholder="Ej: ingreso inicial o compra recibida manualmente"></textarea>
+      </label>
+      <button type="submit">Registrar entrada</button>
+    </form>
+  </article>
+  <article class="card">
+    <h3>Salida manual</h3>
+    <form method="post" action="/inventory/{{ item.id }}/movements/out" class="form-grid single">
+      <label>Cantidad
+        <input type="number" step="0.01" min="0.01" name="qty" required>
+      </label>
+      <label>Nota
+        <textarea name="reference_note" placeholder="Ej: salida interna o entrega a taller"></textarea>
+      </label>
+      <button type="submit">Registrar salida</button>
+    </form>
+  </article>
+  <article class="card">
+    <h3>Ajuste</h3>
+    <form method="post" action="/inventory/{{ item.id }}/movements/adjust" class="form-grid single">
+      <label>Tipo de ajuste
+        <select name="adjustment_type">
+          <option value="adjustment_plus">Ajuste positivo</option>
+          <option value="adjustment_minus">Ajuste negativo</option>
+        </select>
+      </label>
+      <label>Cantidad
+        <input type="number" step="0.01" min="0.01" name="qty" required>
+      </label>
+      <label>Nota
+        <textarea name="reference_note" placeholder="Ej: conteo fisico o correccion operativa"></textarea>
+      </label>
+      <button type="submit">Registrar ajuste</button>
+    </form>
+  </article>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h3>Salidas operativas</h3>
+      <p class="muted">Registra salidas reales hacia proyecto, uso interno o merma sin tocar produccion automatica.</p>
+    </div>
+  </div>
+  <form method="post" action="/inventory/{{ item.id }}/movements/issue" class="form-shell">
+    <div class="field-grid two">
+      <label>Tipo de salida
+        <select name="movement_type">
+          <option value="project_issue">Salida a proyecto</option>
+          <option value="internal_issue">Salida interna</option>
+          <option value="loss">Merma / perdida</option>
+        </select>
+      </label>
+      <label>Cantidad
+        <input type="number" step="0.01" min="0.01" name="qty" required>
+      </label>
+    </div>
+    <div class="field-grid two">
+      <label>Proyecto relacionado
+        <select name="project_id">
+          <option value="">Sin proyecto</option>
+          {% for project in projects %}
+          <option value="{{ project.id }}">{{ project.name }} / {{ project.client.name if project.client else '-' }}</option>
+          {% endfor %}
+        </select>
+        <span class="form-hint">Obligatorio cuando la salida sea a proyecto.</span>
+      </label>
+      <label>Nota o razon
+        <textarea name="reference_note" placeholder="Ej: montaje en proyecto, consumo interno o material danado"></textarea>
+      </label>
+    </div>
+    <div class="form-actions">
+      <button type="submit">Registrar salida operativa</button>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h3>Historial de movimientos</h3>
+      <p class="muted">Orden cronologico descendente con saldo resultante tras cada movimiento.</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Fecha</th><th>Tipo</th><th>Cantidad</th><th>Saldo tras movimiento</th><th>Usuario</th><th>Referencia</th><th>Nota</th></tr>
+      </thead>
+      <tbody>
+        {% for row in movement_rows %}
+        <tr>
+          <td>{{ row.movement.occurred_at }}</td>
+          <td>{{ row.type_label }}</td>
+          <td>{{ row.delta }}</td>
+          <td>{{ row.balance_after }}</td>
+          <td>{{ row.movement.created_by_user.username if row.movement.created_by_user else '-' }}</td>
+          <td>{{ row.reference_label or '-' }}</td>
+          <td>{{ row.movement.reference_note or '-' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7">Sin movimientos registrados todavia.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

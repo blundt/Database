@@ -1,0 +1,79 @@
+{
+    "id":  "conavre-qa-smoke",
+    "name":  "CONAVRE QA Smoke",
+    "nodes":  [
+                  {
+                      "id":  "Webhook_QA_Smoke",
+                      "name":  "Webhook QA Smoke",
+                      "type":  "n8n-nodes-base.webhook",
+                      "typeVersion":  2.1,
+                      "position":  [
+                                       260,
+                                       280
+                                   ],
+                      "parameters":  {
+                                         "httpMethod":  "POST",
+                                         "path":  "qa-smoke",
+                                         "responseMode":  "responseNode"
+                                     },
+                      "webhookId":  "qa-smoke"
+                  },
+                  {
+                      "id":  "Build_Response",
+                      "name":  "Build Response",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       560,
+                                       280
+                                   ],
+                      "parameters":  {
+                                         "jsCode":  "const body = $json.body ?? {};\nconst headers = $json.headers ?? {};\nreturn [{\n  json: {\n    ok: true,\n    source: \u0027n8n\u0027,\n    workflow: \u0027CONAVRE QA Smoke\u0027,\n    received_at: new Date().toISOString(),\n    echo: body,\n    request_meta: {\n      automation_key_present: Boolean(headers[\u0027x-conavre-automation-key\u0027]),\n      conavre_user: headers[\u0027x-conavre-user\u0027] ?? null,\n      content_type: headers[\u0027content-type\u0027] ?? null\n    }\n  }\n}];"
+                                     }
+                  },
+                  {
+                      "id":  "Respond_QA_Smoke",
+                      "name":  "Respond QA Smoke",
+                      "type":  "n8n-nodes-base.respondToWebhook",
+                      "typeVersion":  1.1,
+                      "position":  [
+                                       860,
+                                       280
+                                   ],
+                      "parameters":  {
+                                         "respondWith":  "json",
+                                         "responseBody":  "={{$json}}"
+                                     }
+                  }
+              ],
+    "connections":  {
+                        "Webhook QA Smoke":  {
+                                                 "main":  [
+                                                              [
+                                                                  {
+                                                                      "node":  "Build Response",
+                                                                      "type":  "main",
+                                                                      "index":  0
+                                                                  }
+                                                              ]
+                                                          ]
+                                             },
+                        "Build Response":  {
+                                               "main":  [
+                                                            [
+                                                                {
+                                                                    "node":  "Respond QA Smoke",
+                                                                    "type":  "main",
+                                                                    "index":  0
+                                                                }
+                                                            ]
+                                                        ]
+                                           }
+                    },
+    "settings":  {
+
+                 },
+    "pinData":  {
+
+                }
+}

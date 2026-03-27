@@ -1,0 +1,166 @@
+{% extends 'base.html' %}
+{% block content %}
+<style>
+.kiosk-grid { display: grid; gap: 1rem; }
+.kiosk-today-list, .kiosk-week-grid { display: grid; gap: 0.9rem; }
+.kiosk-week-grid { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.kiosk-row, .kiosk-day-card {
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 1rem;
+  background: rgba(255,255,255,0.96);
+  padding: 1rem;
+  display: grid;
+  gap: 0.65rem;
+}
+.kiosk-row.revision { border-color: rgba(185, 28, 28, 0.28); background: rgba(254, 242, 242, 0.96); }
+.kiosk-row.sin_movimiento, .kiosk-row.bajo_plan { border-color: rgba(180, 83, 9, 0.28); background: rgba(255, 247, 237, 0.96); }
+.kiosk-row.pendiente, .kiosk-row.draft { border-color: rgba(30, 64, 175, 0.24); background: rgba(239, 246, 255, 0.96); }
+.kiosk-row-head, .kiosk-day-head { display: flex; justify-content: space-between; gap: 0.75rem; align-items: flex-start; }
+.kiosk-row-meta { display: flex; gap: 0.85rem; flex-wrap: wrap; color: var(--muted, #64748b); font-size: 0.92rem; }
+.kiosk-kpi-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.7rem; }
+.kiosk-kpi { border-radius: 0.9rem; background: rgba(15, 23, 42, 0.05); padding: 0.75rem; }
+.kiosk-kpi span { display: block; color: var(--muted, #64748b); font-size: 0.8rem; }
+.kiosk-kpi strong { display: block; margin-top: 0.2rem; }
+.kiosk-mini-list { display: grid; gap: 0.5rem; }
+.kiosk-mini-item { border-radius: 0.75rem; background: rgba(15, 23, 42, 0.04); padding: 0.65rem; }
+.kiosk-chip { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.25rem 0.6rem; border-radius: 999px; background: rgba(15, 23, 42, 0.08); font-size: 0.8rem; }
+.kiosk-chip.review { background: rgba(185, 28, 28, 0.12); color: #991b1b; }
+.kiosk-chip.pending { background: rgba(30, 64, 175, 0.12); color: #1d4ed8; }
+ @media (max-width: 900px) { .kiosk-kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Kiosk</p>
+    <h2>Mi jornada operativa</h2>
+    <p class="muted">Dia activo {{ active_date }}. Aqui ves tu carga de hoy, lo que viene en la semana y si hace falta dejar novedad operativa.</p>
+  </div>
+  <div class="actions">
+    <a class="button secondary" href="/production/kiosk?active_date={{ prev_date }}">Dia anterior</a>
+    <a class="button secondary" href="/production/kiosk?active_date={{ next_date }}">Dia siguiente</a>
+    <a class="back-link" href="/production/kiosk">Volver a hoy</a>
+  </div>
+</section>
+
+{% if attendance_needs_attention %}
+<section class="card">
+  <div class="context-banner">
+    <strong>Asistencia de hoy</strong>
+    <span class="muted">{{ attendance_label }}. Produccion la toma como referencia fuerte para revisar tu carga del dia, pero todavia no bloquea acciones.</span>
+  </div>
+</section>
+{% else %}
+<section class="card">
+  <div class="context-banner">
+    <strong>Asistencia de hoy</strong>
+    <span class="muted">{{ attendance_label }}{% if attendance_today and attendance_today.first_time %} / inicio {{ attendance_today.first_time }}{% endif %}{% if attendance_today and attendance_today.last_time %} / cierre {{ attendance_today.last_time }}{% endif %}.</span>
+  </div>
+</section>
+{% endif %}
+
+<section class="stats-grid">
+  <article class="stat-card"><span>HH planificadas hoy</span><strong>{{ summary.planned_hours }}</strong></article>
+  <article class="stat-card"><span>HH aprobadas hoy</span><strong>{{ summary.approved_hours }}</strong></article>
+  <article class="stat-card"><span>Draft hoy</span><strong>{{ summary.draft_count }}</strong></article>
+  <article class="stat-card"><span>Pendientes hoy</span><strong>{{ summary.submitted_count }}</strong></article>
+</section>
+
+<section class="kiosk-grid">
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h3>Hoy</h3>
+        <p class="muted">Tus asignaciones del dia y lo que conviene mirar primero.</p>
+      </div>
+      <span class="badge">{{ summary.assignment_count }} asignaciones</span>
+    </div>
+    <ul class="helper-list">
+      {% for alert in today_alerts %}
+      <li>{{ alert }}</li>
+      {% else %}
+      <li>Hoy no hay alertas operativas visibles en tu contexto.</li>
+      {% endfor %}
+    </ul>
+    <div class="kiosk-today-list">
+      {% for row in today_rows %}
+      <article class="kiosk-row {{ row.state }}">
+        <div class="kiosk-row-head">
+          <div>
+            <strong>{{ row.entry.project_task.title if row.entry.project_task else 'Asignacion sin tarea puntual' }}</strong>
+            <div class="kiosk-row-meta">
+              <span>{{ row.entry.project.name if row.entry.project else '-' }}</span>
+              <span>Encargado {{ row.entry.project_task.assigned_to_user.username if row.entry.project_task and row.entry.project_task.assigned_to_user else '-' }}</span>
+            </div>
+          </div>
+          <span class="kiosk-chip {% if row.requires_review or row.state == 'revision' %}review{% elif row.submitted_count %}pending{% endif %}">{{ row.state_label }}</span>
+        </div>
+        <div class="kiosk-kpi-row">
+          <div class="kiosk-kpi"><span>Plan hoy</span><strong>{{ row.planned_hours }}</strong></div>
+          <div class="kiosk-kpi"><span>Real aprobado</span><strong>{{ row.approved_hours }}</strong></div>
+          <div class="kiosk-kpi"><span>Draft</span><strong>{{ row.draft_count }}</strong></div>
+          <div class="kiosk-kpi"><span>Pendientes</span><strong>{{ row.submitted_count }}</strong></div>
+        </div>
+        <div class="muted">{{ row.note }}</div>
+        <div class="muted"><strong>Asistencia:</strong> {{ row.attendance_label }}</div>
+        {% if row.operational_comment %}
+        <div class="context-banner">
+          <strong>Novedad operativa</strong>
+          <span class="muted">{{ row.operational_comment.comment }}</span>
+        </div>
+        {% endif %}
+        <div class="actions">
+          <a class="button secondary" href="/production/kiosk/assignments/{{ row.entry.id }}">Ver detalle</a>
+          {% if row.entry.project_task_id %}
+          <a class="button secondary" href="/production/time-entries/new?project_id={{ row.entry.project_id }}&task_id={{ row.entry.project_task_id }}&return_to=/production/kiosk?active_date={{ active_date }}">Cargar HH</a>
+          {% else %}
+          <a class="button secondary" href="/production/time-entries/new?project_id={{ row.entry.project_id }}&return_to=/production/kiosk?active_date={{ active_date }}">Cargar HH</a>
+          {% endif %}
+        </div>
+      </article>
+      {% else %}
+      <div class="context-banner">
+        <strong>Sin asignaciones hoy</strong>
+        <span class="muted">Todavia no tienes carga diaria planificada para este dia activo.</span>
+      </div>
+      {% endfor %}
+    </div>
+  </article>
+
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h3>Mi semana</h3>
+        <p class="muted">Lectura simple de tu semana operativa, dia por dia.</p>
+      </div>
+      <span class="badge">{{ week_start }} a {{ week_end }}</span>
+    </div>
+    <div class="kiosk-week-grid">
+      {% for day in week_days %}
+      <article class="kiosk-day-card">
+        <div class="kiosk-day-head">
+          <div>
+            <strong>{{ day.date }}</strong>
+            <div class="muted">{{ day.assignment_count }} asignaciones / {{ day.planned_hours }} HH</div>
+          </div>
+          {% if day.is_active %}<span class="kiosk-chip">Hoy</span>{% endif %}
+        </div>
+        <div class="kiosk-mini-list">
+          {% for row in day.rows %}
+          <div class="kiosk-mini-item">
+            <strong>{{ row.entry.project_task.title if row.entry.project_task else 'Sin tarea puntual' }}</strong>
+            <div class="muted">{{ row.entry.project.name if row.entry.project else '-' }} / {{ row.planned_hours }} HH</div>
+            <div class="muted">Aprobado {{ row.approved_hours }} / draft {{ row.draft_count }} / pendientes {{ row.submitted_count }}</div>
+            <div class="actions">
+              <a class="link-button small" href="/production/kiosk/assignments/{{ row.entry.id }}">Abrir</a>
+            </div>
+          </div>
+          {% else %}
+          <div class="muted">Sin carga para este dia.</div>
+          {% endfor %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </article>
+</section>
+{% endblock %}

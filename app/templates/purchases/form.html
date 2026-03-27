@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+{% block content %}
+{% set current_project_id = item.project_id if item else selected_project_id %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Compras</p>
+    <h2>{{ 'Editar solicitud de compra' if item else 'Nueva solicitud de compra' }}</h2>
+    <p class="muted">Define bien el pedido desde el inicio para que aprobacion, compra y conversion a gasto fluyan sin retrabajo.</p>
+  </div>
+  <a class="back-link" href="{% if item %}/purchases/{{ item.id }}{% else %}/purchases{% endif %}">Volver</a>
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <form method="post" class="form-shell">
+      <div class="context-banner">
+        <strong>{{ item.title if item else 'Solicitud nueva en borrador' }}</strong>
+        <span class="muted">Este formulario deja listo el contexto; los items se agregan en el detalle.</span>
+      </div>
+
+      <section class="form-section">
+        <div>
+          <h3>Pedido principal</h3>
+          <p class="form-hint">Un buen titulo y un proyecto claro aceleran la aprobacion y la futura lectura financiera.</p>
+        </div>
+        <div class="field-grid two">
+          <label>Titulo de la solicitud
+            <input type="text" name="title" value="{{ item.title if item else '' }}" required maxlength="255" placeholder="Ej: Compra de electrodos y discos de corte">
+            <span class="form-hint">Describe lo que se va a comprar en una sola linea clara.</span>
+          </label>
+          <label>Proyecto asociado
+            <select name="project_id">
+              <option value="">Sin proyecto especifico</option>
+              {% for row in projects %}
+              <option value="{{ row.id }}" {% if current_project_id == row.id %}selected{% endif %}>{{ row.name }} / {{ row.client.name if row.client else '-' }}</option>
+              {% endfor %}
+            </select>
+            <span class="form-hint">Muy recomendado para seguir el consumo economico por proyecto.</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <div>
+          <h3>Proveedor y moneda</h3>
+          <p class="form-hint">Estos datos viajan luego al gasto financiero si la solicitud se convierte.</p>
+        </div>
+        <div class="field-grid two">
+          <label>Proveedor sugerido
+            <input type="text" name="supplier_suggested" value="{{ item.supplier_suggested if item else '' }}" placeholder="Ej: Ferreteria Naval Sur">
+            <span class="form-hint">Puede quedar vacio si aun no hay proveedor definido.</span>
+          </label>
+          <label>Moneda
+            <input type="text" name="currency" value="{{ item.currency if item else 'CLP' }}" required maxlength="8" placeholder="CLP">
+            <span class="form-hint">Usa el mismo codigo que despues se vera en finanzas.</span>
+          </label>
+        </div>
+        <label>Descripcion o contexto
+          <textarea name="description" placeholder="Urgencia, uso previsto, referencia tecnica o cualquier dato que ayude a aprobar mejor la compra">{{ item.description if item else '' }}</textarea>
+          <span class="form-hint">Sirve para explicar por que se necesita y que riesgo operativo cubre.</span>
+        </label>
+      </section>
+
+      <div class="form-actions">
+        <a class="button secondary" href="{% if item %}/purchases/{{ item.id }}{% else %}/purchases{% endif %}">Cancelar</a>
+        <button type="submit">{{ 'Guardar cambios' if item else 'Crear solicitud' }}</button>
+      </div>
+    </form>
+  </article>
+
+  <article class="card">
+    <h3>Flujo esperado</h3>
+    <ul class="helper-list">
+      <li>1. Guardar solicitud en borrador con proyecto, proveedor y contexto claros.</li>
+      <li>2. Agregar items con cantidad y precio desde el detalle para formar el monto estimado real.</li>
+      <li>3. Enviar a revision cuando la solicitud ya sea comprensible para quien aprueba.</li>
+      <li>4. Tras la aprobacion, convertir a gasto para seguir pago, respaldo y conciliacion.</li>
+    </ul>
+  </article>
+</section>
+{% endblock %}

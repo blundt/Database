@@ -1,0 +1,43 @@
+{% extends 'kiosk/base.html' %}
+{% block title %}Kiosk | CONAVRE{% endblock %}
+{% block kiosk_flash_stack %}{% endblock %}
+{% block content %}
+<section class="kiosk-topbar">
+  <div class="kiosk-brand">
+    <span class="eyebrow">Kiosk Produccion</span>
+    <h1>Kiosk Produccion</h1>
+    <p>Selecciona tu nombre</p>
+  </div>
+  <div class="kiosk-topbar-center">
+    {% if flashes %}
+    <section class="flash-stack kiosk-topbar-flashes" aria-live="polite">
+      {% for flash in flashes %}
+      <div class="flash {{ flash.category|default('info') }}">{{ flash.message }}</div>
+      {% endfor %}
+    </section>
+    {% endif %}
+  </div>
+  <div class="kiosk-actions">
+    <a class="kiosk-link" href="/kiosk">Actualizar</a>
+  </div>
+</section>
+<section class="kiosk-panel">
+  <div class="kiosk-brand">
+    <span class="eyebrow">Acceso rapido</span>
+    <h2>Quien va a marcar</h2>
+  </div>
+  <div class="kiosk-grid users">
+    {% for item in kiosk_users %}
+    <a class="kiosk-user-button" href="/kiosk/users/{{ item.id }}">
+      <strong>{{ item.username }}</strong>
+      <span>Tocar para entrar</span>
+    </a>
+    {% else %}
+    <div class="kiosk-card">
+      <h3>Sin usuarios habilitados</h3>
+      <p>Activa usuarios kiosk y define su PIN.</p>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

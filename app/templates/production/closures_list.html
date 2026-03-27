@@ -1,0 +1,57 @@
+﻿{% extends 'base.html' %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Cierre</p>
+    <h2>Cierres semanales</h2>
+    <p class="muted page-subtitle">Punto de control para cerrar semanas, leer desvio y decidir si hace falta reabrir o documentar causas.</p>
+  </div>
+  <div class="actions">
+    <a class="button secondary" href="/production/tasks">Volver a produccion</a>
+  </div>
+</section>
+
+<section class="stats-grid">
+  <article class="stat-card"><span>Cierres activos</span><strong>{{ summary.closed_count }}</strong></article>
+  <article class="stat-card"><span>Reaperturas</span><strong>{{ summary.reopened_count }}</strong></article>
+  <article class="stat-card"><span>En foco</span><strong>{{ summary.attention_count }}</strong></article>
+  <article class="stat-card"><span>Diff HH acumulado</span><strong>{{ summary.total_diff_hours }}</strong></article>
+  <article class="stat-card"><span>Diff costo acumulado</span><strong>{{ summary.total_diff_cost }}</strong><small class="muted">{{ summary.currency }}</small></article>
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <h3>Cerrar semana</h3>
+    <form method="post" class="form-grid single">
+      <label>Proyecto<select name="project_id">{% for row in projects %}<option value="{{ row.id }}">{{ row.name }}</option>{% endfor %}</select></label>
+      <label>Inicio semana<input type="date" name="week_start" required></label>
+      <label>Nota<textarea name="note" placeholder="Decision tomada, alcance de la semana o aclaracion de cierre"></textarea></label>
+      <button type="submit">Cerrar semana</button>
+    </form>
+  </article>
+  <article class="card">
+    <h3>Checklist</h3>
+    <ul class="helper-list">
+      <li>Aprueba HH pendientes antes de cerrar para no inflar desvio artificial.</li>
+      <li>Si el real se fue fuerte del plan, registra causa antes de que se pierda contexto.</li>
+      <li>Reabre solo cuando realmente cambie el dato y deja motivo entendible.</li>
+    </ul>
+  </article>
+</section>
+
+<section class="card">
+  <h3>Historial</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Proyecto</th><th>Semana inicio</th><th>Semana fin</th><th>Plan HH</th><th>Real HH</th><th>Diff</th><th>Causas</th><th>Estado</th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr><td><a href="/production/closures/{{ row.closure.id }}">{{ row.closure.project.name }}</a></td><td>{{ row.closure.week_start }}</td><td>{{ row.closure.week_end }}</td><td>{{ row.metrics.plan_hours }}</td><td>{{ row.metrics.real_hours }}</td><td>{{ row.metrics.diff_hours }}</td><td>{{ row.cause_count }}</td><td>{{ 'Reabierto' if row.closure.reopened_at else ('Atender' if row.needs_attention else 'Cerrado') }}</td></tr>
+        {% else %}
+        <tr><td colspan="8">Sin cierres.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

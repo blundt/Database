@@ -1,0 +1,4 @@
+﻿{% extends 'base.html' %}
+{% block content %}
+<section class="card narrow"><h2>{{ 'Editar plantilla' if item else 'Nueva plantilla' }}</h2><form method="post" class="form-grid single"><label>Nombre<input type="text" name="name" value="{{ item.name if item else '' }}" required></label><label>Unidad por defecto<input type="text" name="default_unit" value="{{ item.default_unit if item else '' }}"></label><label>Descripcion<textarea name="description">{{ item.description if item else '' }}</textarea></label><button type="submit">Guardar</button></form></section>
+{% endblock %}

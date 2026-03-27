@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="card">
+  <div class="actions">
+    <a class="link-button{% if current_path == '/admin' or current_path == '/admin/summary' %} is-active{% endif %}" href="/admin/summary">Resumen</a>
+    <a class="link-button{% if current_path.startswith('/admin/users') %} is-active{% endif %}" href="/admin/users">Usuarios</a>
+    <a class="link-button{% if current_path.startswith('/admin/roles') %} is-active{% endif %}" href="/admin/roles">Roles</a>
+    <a class="link-button{% if current_path == '/admin/audit' %} is-active{% endif %}" href="/admin/audit">Auditoria</a>
+    <a class="link-button{% if current_path == '/admin/settings' %} is-active{% endif %}" href="/admin/settings">Parametros</a>
+  </div>
+</section>
+<section class="card narrow">
+  <h2>{{ 'Editar usuario' if item else 'Nuevo usuario' }}</h2>
+  <form method="post" class="form-grid single">
+    <label>Usuario<input type="text" name="username" value="{{ item.username if item else '' }}" required maxlength="100"></label>
+    <label>Email<input type="email" name="email" value="{{ item.email if item else '' }}" required maxlength="255"></label>
+    <label>Clave<input type="password" name="password" minlength="{{ min_password_length or 8 }}" {{ '' if item else 'required' }}></label>
+    <span class="muted">{% if item %}Deja la clave vacia para mantener la actual.{% else %}La clave debe tener al menos {{ min_password_length or 8 }} caracteres.{% endif %}</span>
+    <label>Rol<select name="role_id" required>{% for role in roles %}<option value="{{ role.id }}" {% if item and item.role_id == role.id %}selected{% endif %}>{{ role.name }}{% if not role.is_active %} (inactivo){% endif %}</option>{% endfor %}</select></label>
+    <span class="muted">Solo se permite guardar usuarios con roles activos.</span>
+    <label><input type="checkbox" name="is_active" {% if not item or item.is_active %}checked{% endif %}> Activo</label>
+    <label><input type="checkbox" name="must_change_password" {% if item and item.must_change_password %}checked{% endif %}> Debe cambiar clave</label>
+    <label><input type="checkbox" name="kiosk_enabled" {% if item and item.kiosk_enabled %}checked{% endif %}> Habilitar en kiosk</label>
+    <label>PIN kiosk
+      <input type="password" name="kiosk_pin" inputmode="numeric" pattern="[0-9]{6}" minlength="{{ kiosk_pin_length or 6 }}" maxlength="{{ kiosk_pin_length or 6 }}" placeholder="{{ kiosk_pin_length or 6 }} digitos">
+    </label>
+    <span class="muted">Usa exactamente {{ kiosk_pin_length or 6 }} digitos. Si editas un usuario y dejas este campo vacio, se mantiene su PIN actual.</span>
+    <button type="submit">Guardar</button>
+  </form>
+</section>
+{% endblock %}

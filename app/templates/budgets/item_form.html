@@ -1,0 +1,203 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Costo del capitulo</p>
+    <h2>{{ 'Editar item' if item else 'Nuevo item' }}: {{ category_label }}</h2>
+    <p class="muted">{{ chapter.name if chapter else 'Sin capitulo' }} / {{ chapter.budget.title if chapter and chapter.budget else 'Sin presupuesto' }}</p>
+  </div>
+  <a class="back-link" href="{{ return_href }}">Volver al capitulo</a>
+</section>
+
+<section class="grid two">
+  <article class="card">
+    <form method="post" class="form-shell" id="budget-item-form">
+      <div class="context-banner">
+        <strong>{{ item.description if item else category_label }}</strong>
+        <span class="muted">Carga el costo con suficiente detalle para que luego sea legible en capitulo, exportes y futuras automatizaciones.</span>
+      </div>
+
+      <section class="form-section">
+        <div>
+          <h3>Identificacion</h3>
+          <p class="form-hint">La descripcion debe permitir entender rapido que se esta costando.</p>
+        </div>
+        <div class="field-grid two">
+          {% if category == 'materials' %}
+          <label>Material del catalogo
+            <select name="material_id" id="material-catalog-select">
+              <option value="">Manual</option>
+              {% for material in materials %}
+              <option value="{{ material.id }}" data-description="{{ material.name|e }}" data-unit="{{ material.unit|e }}" data-unit-cost="{{ material.unit_cost }}" data-notes="{{ (material.notes or '')|e }}" {% if item and item.material_id == material.id %}selected{% endif %}>{{ material.name }} / {{ material.unit_cost }} {{ material.unit }}</option>
+              {% endfor %}
+            </select>
+            <span class="form-hint">Al elegir catalogo se completan descripcion, unidad, costo unitario y notas si el campo esta vacio o seguia usando el valor anterior del catalogo.</span>
+          </label>
+          <label>Cantidad
+            <input type="number" step="0.01" min="0" name="qty" value="{{ item.qty if item else '' }}" placeholder="1">
+            <span class="form-hint">Normalmente es el unico dato que debes ingresar siempre a mano.</span>
+          </label>
+          {% endif %}
+          <label>Descripcion
+            <input type="text" name="description" id="material-description" value="{{ item.description if item else '' }}" required maxlength="255" placeholder="Ej: Plancha acero naval 6 mm">
+            <span class="form-hint">Evita nombres genericos que despues dificulten lectura o importacion.</span>
+          </label>
+        </div>
+        {% if category == 'materials' %}
+        <div class="note-box" id="material-autofill-status" hidden></div>
+        <div class="note-box" id="material-catalog-preview" hidden>
+          <strong id="material-catalog-title">Catalogo</strong>
+          <span class="muted" id="material-catalog-copy"></span>
+        </div>
+        {% endif %}
+      </section>
+
+      <section class="form-section">
+        <div>
+          <h3>Base de calculo</h3>
+          <p class="form-hint">Formula actual: {{ helper.formula }}.</p>
+        </div>
+        <div class="field-grid three">
+          {% if category in ['materials', 'services'] %}
+          <label>Unidad
+            <input type="text" name="unit" id="material-unit" value="{{ item.unit if item else '' }}" placeholder="un">
+          </label>
+          {% if category == 'services' %}
+          <label>Cantidad
+            <input type="number" step="0.01" min="0" name="qty" value="{{ item.qty if item else '' }}" placeholder="1">
+          </label>
+          {% endif %}
+          <label>Costo unitario
+            <input type="number" step="0.01" min="0" name="unit_cost" id="material-unit-cost" value="{{ item.unit_cost if item else '' }}" placeholder="0">
+          </label>
+          {% elif category == 'labor' %}
+          <label>Horas
+            <input type="number" step="0.01" min="0" name="hours" value="{{ item.hours if item else '' }}" placeholder="8">
+          </label>
+          <label>HH rate
+            <input type="number" step="0.01" min="0" name="hh_rate" value="{{ item.hh_rate if item else '' }}" placeholder="Tarifa propia opcional">
+          </label>
+          <label>Factor
+            <input type="number" step="0.01" min="0" name="factor" value="{{ item.factor if item else 1 }}" placeholder="1.00">
+          </label>
+          {% else %}
+          <label>Monto
+            <input type="number" step="0.01" min="0" name="amount" value="{{ item.amount if item else '' }}" placeholder="0">
+          </label>
+          {% endif %}
+        </div>
+      </section>
+
+      <section class="form-section">
+        <div>
+          <h3>Notas</h3>
+          <p class="form-hint">Agrega solo informacion que ayude a decidir, comprar o ejecutar.</p>
+        </div>
+        <label>Notas operativas o comerciales
+          <textarea name="notes" id="material-notes" placeholder="Proveedor, alcance, supuestos o restricciones relevantes">{{ item.notes if item else '' }}</textarea>
+        </label>
+      </section>
+
+      <div class="form-actions">
+        <a class="button secondary" href="{{ return_href }}">Cancelar</a>
+        <button type="submit">{{ 'Guardar cambios' if item else 'Agregar item' }}</button>
+      </div>
+    </form>
+  </article>
+
+  <article class="card">
+    <div class="card-head">
+      <div>
+        <h3>Contexto del capitulo</h3>
+        <p class="muted">Resumen antes de guardar para no perder de vista el impacto economico.</p>
+      </div>
+    </div>
+    {% if chapter_snapshot %}
+    <div class="info-grid">
+      <div class="info-pair"><span class="detail-label">Subtotal categoria</span><strong class="detail-value">{{ chapter_snapshot.category_total }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Items en categoria</span><strong class="detail-value">{{ chapter_snapshot.category_count }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Total base capitulo</span><strong class="detail-value">{{ chapter_snapshot.total_base }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Margen capitulo</span><strong class="detail-value">{{ chapter_snapshot.markup_total }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Total final capitulo</span><strong class="detail-value">{{ chapter_snapshot.total_final }}</strong></div>
+      <div class="info-pair"><span class="detail-label">Item actual</span><strong class="detail-value">{{ item_current_total if item_current_total is not none else 'Se calculara al guardar' }}</strong></div>
+    </div>
+    {% if category == 'labor' %}
+    <div class="note-box">
+      <strong>Tarifas disponibles:</strong>
+      <span class="muted">Proyecto {{ chapter_snapshot.project_rate or '-' }} / Base sistema {{ chapter_snapshot.base_rate }}</span>
+    </div>
+    {% endif %}
+    {% endif %}
+    <h3>Antes de guardar</h3>
+    <ul class="helper-list">
+      <li>Formula usada: {{ helper.formula }}.</li>
+      {% for note in helper.tips %}
+      <li>{{ note }}</li>
+      {% endfor %}
+    </ul>
+  </article>
+</section>
+
+{% if category == 'materials' %}
+<script>
+(() => {
+  const select = document.getElementById('material-catalog-select');
+  if (!select) return;
+
+  const description = document.getElementById('material-description');
+  const unit = document.getElementById('material-unit');
+  const unitCost = document.getElementById('material-unit-cost');
+  const notes = document.getElementById('material-notes');
+  const statusBox = document.getElementById('material-autofill-status');
+  const previewBox = document.getElementById('material-catalog-preview');
+  const previewTitle = document.getElementById('material-catalog-title');
+  const previewCopy = document.getElementById('material-catalog-copy');
+
+  const lastAuto = { description: '', unit: '', unitCost: '', notes: '' };
+
+  function copyIfSafe(field, value, key) {
+    if (!field) return;
+    const current = field.value.trim();
+    if (!current || current === lastAuto[key]) {
+      field.value = value || '';
+    }
+    lastAuto[key] = value || '';
+  }
+
+  function renderPreview(option) {
+    if (!option || !option.value) {
+      previewBox.hidden = true;
+      statusBox.hidden = true;
+      statusBox.textContent = '';
+      return;
+    }
+    const notesText = option.dataset.notes ? ` / notas: ${option.dataset.notes}` : '';
+    previewTitle.textContent = option.dataset.description || 'Material de catalogo';
+    previewCopy.textContent = `${option.dataset.unit || '-'} / ${option.dataset.unitCost || '0'}${notesText}`;
+    previewBox.hidden = false;
+  }
+
+  select.addEventListener('change', () => {
+    const option = select.options[select.selectedIndex];
+    if (!option || !option.value) {
+      renderPreview(null);
+      return;
+    }
+
+    copyIfSafe(description, option.dataset.description || '', 'description');
+    copyIfSafe(unit, option.dataset.unit || '', 'unit');
+    copyIfSafe(unitCost, option.dataset.unitCost || '', 'unitCost');
+    copyIfSafe(notes, option.dataset.notes || '', 'notes');
+
+    statusBox.textContent = 'Se copiaron datos del catalogo. Puedes ajustarlos antes de guardar si este item requiere una variante puntual.';
+    statusBox.hidden = false;
+    renderPreview(option);
+  });
+
+  if (select.value) {
+    renderPreview(select.options[select.selectedIndex]);
+  }
+})();
+</script>
+{% endif %}
+{% endblock %}
